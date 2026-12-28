@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cat sheet</title>
+<style>body{margin:0;display:grid;grid-template-columns:repeat(5,1fr);font:14px system-ui}div{padding:16px;display:grid;place-items:center;gap:8px}svg{height:170px;max-width:100%}</style>
+<body>
+<script src="../app/cat.js"></script>
+<script>
+const C = ['#f4dc78', '#f6a88f', '#f0bfe3', '#aebd76', '#bccff4'];
+const B = ['#f0a0d8', '#f4dc78', '#aebd76', '#f6a88f', '#f4dc78'];
+Cat.POSES.forEach((p, i) => { const d = document.createElement('div'); d.style.background = C[i % 5]; d.append(Cat.draw(p, B[i % 5]), p); document.body.append(d); });
+</script>

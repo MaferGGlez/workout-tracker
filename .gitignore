@@ -1,0 +1,6 @@
+# Never commit real workout or health data
+*.zip
+*.csv
+workout-backup-*.json
+dev/tmp/
+.claude/settings.local.json
