@@ -162,7 +162,9 @@
     e.target.value = '';
     if (!file) return;
     let next = null;
-    try { next = W.clean(JSON.parse(await file.text())); } catch { /* handled below */ }
+    let raw = null;
+    try { raw = JSON.parse(await file.text()); next = App.upgrade(W.clean(raw)); } catch { /* handled below */ }
+    if (raw && raw.workoutRoutines) { offerRoutines(raw); return; } // a routines file, which must never replace everything
     if (!next || !(next.sessions.length || next.routines.length)) { App.openSheet('Restore a backup', h('p', {}, "That isn't a backup this app can read. Nothing was changed.")); return; }
     App.openSheet('Restore a backup', h('p', {}, `The backup has ${count(next.sessions.length, 'workout')} and ${count(next.routines.length, 'routine')}. It replaces the ${count(App.data.sessions.length, 'workout')} here now.`),
       btn('Replace and restore', () => {
@@ -171,6 +173,25 @@
         if (!App.save()) { App.data = old; App.openSheet('Restore a backup', h('p', {}, "There isn't enough storage, so nothing was changed.")); return; }
         App.go('home');
       }, 'main wide'));
+  };
+  // A routines file only ever adds. The same file again updates those routines instead of doubling them.
+  function offerRoutines(raw) {
+    const got = raw && raw.workoutRoutines ? W.clean({ routines: raw.routines }).routines : [];
+    if (!got.length) { App.openSheet('Add routines', h('p', {}, "That isn't a routines file this app can read. Nothing was changed.")); return; }
+    const here = (r) => App.data.routines.findIndex((x) => x.id === r.id);
+    App.openSheet('Add these routines?', h('ul', { class: 'moves' }, got.map((r) => h('li', { class: 'stack' }, h('b', {}, r.name), h('small', {}, `${App.routineInfo(r)}${here(r) < 0 ? '' : '. Replaces the one you have'}`)))),
+      btn(`Add ${count(got.length, 'routine')}`, () => {
+        for (const r of [...got].reverse()) { const i = here(r); if (i < 0) App.data.routines.unshift(r); else App.data.routines[i] = r; }
+        App.save(); App.go(got[0].type === 'strength' || got.some((r) => r.type !== got[0].type) ? 'start' : 'type', { type: got[0].type }); App.toast('Added. These look fun!', 'happy');
+      }, 'main wide'));
+  }
+  App.addRoutines = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    let raw = null;
+    try { raw = JSON.parse(await file.text()); } catch { /* handled in offerRoutines */ }
+    offerRoutines(raw);
   };
   App.eraseSheet = () => App.openSheet('Erase everything', h('p', {}, `This deletes all ${count(App.data.sessions.length, 'workout')}, your routines and your settings from this phone. It can't be undone unless you have a backup.`),
     btn('Erase everything', () => { App.data = App.fresh(); App.forget(); App.go('home'); }, 'wide danger'));

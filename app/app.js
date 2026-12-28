@@ -12,7 +12,9 @@
   App.fresh = () => ({ ...W.blank(), routines: L.starters() });
   let stored = null;
   try { stored = JSON.parse(localStorage.getItem(KEY)); } catch { /* start fresh */ }
-  App.data = DEMO ? root.demoData() : stored ? W.clean(stored) : App.fresh();
+  // Routines that arrived with a later version, for anyone who already had the app.
+  App.upgrade = (d) => { if (d.pack < 2) { d.routines.push(...L.starters().filter((r) => r.type === 'skate' && !d.routines.some((x) => x.id === r.id))); d.pack = 2; } return d; };
+  App.data = DEMO ? root.demoData() : stored ? App.upgrade(W.clean(stored)) : App.fresh();
   let warned = false;
   App.save = () => {
     if (DEMO) return true;
@@ -46,7 +48,7 @@
     help: 'M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18h.01',
     settings: 'M4 8h9M17 8h3M4 16h3M11 16h9M15 5.500v5M9 13.500v5', heart: 'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20Z',
     strength: 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', hiit: 'M13 3 5 14h6l-1 7 8-11h-6z', stretch: 'M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4',
-    yoga: 'M12 5c3 3 3.500 7 0 13-3.500-6-3-10 0-13ZM3 11c4 0 7 2 9 7-5 1-8.500-2-9-7ZM21 11c-4 0-7 2-9 7 5 1 8.500-2 9-7Z', cardio: 'M3 18h14l4-12h-5M6 18a1.500 1.500 0 1 0 .01 0M14 18a1.500 1.500 0 1 0 .01 0',
+    yoga: 'M12 5c3 3 3.500 7 0 13-3.500-6-3-10 0-13ZM3 11c4 0 7 2 9 7-5 1-8.500-2-9-7ZM21 11c-4 0-7 2-9 7 5 1 8.500-2 9-7Z', skate: 'M6 4h5l1 7 6 2a2 2 0 0 1 1 2v1H6zM4 20h16M9 16v4M16 16v4', cardio: 'M3 18h14l4-12h-5M6 18a1.500 1.500 0 1 0 .01 0M14 18a1.500 1.500 0 1 0 .01 0',
   };
   App.icon = (name, size = 24) => s('svg', { class: 'icon', width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: PATHS[name], class: /play|prev|next/.test(name) ? 'fill' : null }));
   App.round = (icon, label, onclick, cls = '') => h('button', { class: `round ${cls}`, 'aria-label': label, onclick }, App.icon(icon));
@@ -57,6 +59,7 @@
     stretch: { label: 'Flexibility', color: 'pink', band: '#aebd76', pose: 'bow', say: 'stretch' },
     yoga: { label: 'Yoga', color: 'green', band: '#f6a88f', pose: 'zen', say: 'yoga' },
     cardio: { label: 'Treadmill', color: 'blue', band: '#f4dc78', pose: 'run', say: 'walk' },
+    skate: { label: 'Skating jumps', color: 'ice', band: '#f0a0d8', pose: 'twirl', say: 'skate' },
   };
   App.cat = (pose, type) => root.Cat.draw(pose, type ? TYPE[type].band : '#f0a0d8');
 
@@ -112,7 +115,7 @@
 
   App.routineInfo = (r) => {
     if (r.type === 'strength') return `${App.count(r.items.length, 'exercise')}`;
-    const secs = W.totalSecs(W.buildSteps(r, App.data.breath));
+    const secs = W.totalSecs(W.buildSteps(r, App.data.breath), r.type === 'skate' ? 5 : 30);
     const what = r.type === 'yoga' ? App.count(r.items.length, 'pose') : App.count(r.items.length, 'move');
     return `${what}${r.rounds > 1 ? `, ${r.rounds} rounds` : ''}, about ${App.mins(secs * 1000)}`;
   };

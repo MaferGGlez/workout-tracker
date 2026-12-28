@@ -4,3 +4,6 @@
 workout-backup-*.json
 dev/tmp/
 .claude/settings.local.json
+
+# Your own routines, never published
+private/

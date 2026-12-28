@@ -1,6 +1,6 @@
 # Workout
 
-A personal tracker for strength, HIIT, flexibility, yoga and treadmill time, with a black cat. It's a web app for the iPhone Home Screen.
+A personal tracker for strength, HIIT, flexibility, yoga, treadmill time and off-ice skating jumps, with a black cat. It's a web app for the iPhone Home Screen.
 Workout data is stored only on the phone; the app has no server and sends nothing anywhere.
 
 ## Getting it on the phone
@@ -13,6 +13,8 @@ Workout data is stored only on the phone; the app has no server and sends nothin
 
 - **Strength**: routines, last time's numbers beside each set, a rest timer, records and a chart for each exercise. Bodyweight exercises count reps, holds count seconds.
 - **HIIT and flexibility**: interval timer with your own moves, both sides, rounds and rests. There's also a quick timer.
+- **Flexibility program**: pick goals and days, and it plans the week towards about 10 minutes per muscle, counting your own routines too.
+- **Skating jumps**: five steps from landing position to single jumps, with a pop-up explaining each drill for whichever way you turn.
 - **Yoga**: a pose-by-pose guide (sun salutations and Ashtanga included), a tap counter, or a plain clock. A button during practice pops up a drawing of the pose, and the Yoga page has the whole primary series.
 - **Treadmill**: a clock, a hand-typed log, or found in Apple Health data.
 
@@ -20,6 +22,7 @@ Workout data is stored only on the phone; the app has no server and sends nothin
 
 - **Apple Health**: Settings, Set up the Health shortcut. Do it once, then Import after a workout.
 - **Strong**: export the .csv from Strong's settings, then Settings, Import from Strong. Doing it twice adds nothing twice.
+- **Routines from a file**: Settings, Add routines from a file. It only adds, or updates routines it added before. The file is `{ "workoutRoutines": 1, "routines": [...] }`. Keep personal ones in `private/`, which Git ignores.
 
 The shortcut must copy one line per Health sample. Dates are ISO 8601 with the time:
 
@@ -35,6 +38,8 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 - **Weeks in a row** counts weeks that met your goal. The current week can add to it but not break it.
 - **Steps** from the iPhone and Watch overlap, so each hour uses whichever counted more.
 - **Found walks** are at least 10 minutes at 3 km/h or faster.
+- **10 minutes a week per muscle** is where long-term flexibility gains level off in [Ingram et al., Sports Medicine, 2025](https://pubmed.ncbi.nlm.nih.gov/39614059/). Time is counted per leg, judged from the name of each move.
+- **When to move on** in skating, and the number of jumps per set, are cautious judgement calls, not research.
 
 ## Limits
 
@@ -43,8 +48,8 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 
 ## Files
 
-- `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/cat.js` the cat, `app/poses.js` the pose drawings and cues
-- `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/guide.js` the pose pop-ups, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
+- `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/flex.js` the program builder, `app/cat.js` the cat, `app/poses.js` the pose drawings and cues
+- `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/guide.js` the pose pop-ups, `app/skate.js` skating drills, `app/plan.js` the program screens, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
 - `dev/serve.ps1` runs it on this PC at http://localhost:8124/app/ (add `?demo=1` for sample data)
 - `dev/tests.html` runs the tests, `dev/cat.html` shows every cat pose, `dev/poses.html` shows every yoga pose, `dev/phones.html` shows four phones side by side, `dev/icon.html` draws the icon
 

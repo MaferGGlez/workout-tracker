@@ -263,7 +263,8 @@
   function savePlayer(stop) {
     const a = live();
     const x = base(a, stop);
-    if (a.player.done) x.count = a.player.done;
+    const count = a.type === 'skate' ? W.didTotal(a.player) : a.player.done;
+    if (count) x.count = count;
     end(x);
   }
   function stopPlayer() {
@@ -280,7 +281,7 @@
     const a = live();
     const running = a.player.pausedAt == null;
     if (running) drive(W.pause);
-    App.poseSheet(name);
+    if (live().type === 'skate') root.Skate.sheet(name); else App.poseSheet(name);
     App.$('sheet').addEventListener('close', () => { if (running && live() === a && a.player.pausedAt != null) drive(W.pause); }, { once: true });
   }
 
@@ -294,12 +295,15 @@
     const rounds = p.steps[p.steps.length - 1].round;
     const total = p.steps.filter((x) => x.phase === 'work').length;
     const nth = p.steps.slice(0, p.i + (work ? 1 : 2)).filter((x) => x.phase === 'work').length;
-    const pose = root.Poses.find(show.name);
+    const pose = a.type === 'skate' ? root.Skate.find(show.name) && show.name : root.Poses.find(show.name);
     parts = {};
     const label = { ready: 'Get ready for', gap: a.type === 'hiit' ? 'Rest. Next up' : 'Move into', rest: 'Rest between rounds. Next up', work: p.pausedAt != null ? 'Paused' : a.type === 'hiit' ? 'Work' : 'Hold' }[step.phase];
     const stance = !work ? (step.phase === 'ready' ? 'look' : 'happy') : App.TYPE[a.type].pose;
     let middle;
-    if (work && step.mode === 'reps') {
+    if (work && step.mode === 'reps' && a.type === 'skate') {
+      middle = h('button', { class: 'tapper', 'aria-label': `Done with all ${step.n}`, onclick: () => { Sound.wake(); Sound.tick(); drive(W.did); } },
+        h('b', {}, String(step.n)), h('span', {}, step.n === 1 ? 'time' : 'times'), h('small', {}, 'Tap when you finish'));
+    } else if (work && step.mode === 'reps') {
       middle = h('button', { class: 'tapper', 'aria-label': `Count one. ${p.reps} of ${step.n} done`, onclick: () => { Sound.wake(); Sound.tick(); drive(W.tap); } },
         h('b', {}, String(p.reps)), h('span', {}, `of ${step.n}`), h('small', {}, 'Tap after each one'));
     } else {
@@ -429,7 +433,7 @@
       x.entries ? tile(String(x.entries.reduce((t, e) => t + e.sets.length, 0)), 'sets') : null,
       reps ? tile(App.big(reps), 'reps') : null,
       kg ? tile(App.big(App.showKg(kg)), `${App.kgUnit()} lifted`) : null,
-      x.count ? tile(String(x.count), x.type === 'yoga' ? 'counted' : 'moves') : null,
+      x.count ? tile(String(x.count), x.type === 'yoga' ? 'counted' : x.type === 'skate' ? 'jumps and turns' : 'moves') : null,
       x.km ? tile(String(App.showKm(x.km)), App.kmUnit()) : null,
       x.km && x.type === 'cardio' ? tile(clock((x.end - x.start) / 1000 / App.showKm(x.km)), `min per ${App.kmUnit()}`) : null,
       x.hr ? tile(String(x.hr), 'average heart rate') : null,

@@ -72,6 +72,7 @@
         h('button', { class: 'pet', 'aria-label': `Pet ${App.data.cat}`, onclick: (e) => { e.currentTarget.replaceChildren(App.cat('happy')); App.toast('Purrrrr.'); } }, App.cat(ui.hello[1]))),
       a ? h('section', { class: `card ${TYPE[a.type].color}` }, h('h2', {}, `${a.name} is still open`), btn('Go back to it', () => App.go('live'), 'main')) : null,
       weekCard(),
+      App.planToday(),
       App.data.walks.slice(0, 2).map(App.walkCard),
       h('h2', { class: 'title' }, 'Jump in'),
       upNext().map((r) => routineCard(r, TYPE[r.type].color)),
@@ -87,6 +88,7 @@
       stretch: s('path', { d: App.burst(6, 0.07) }),
       yoga: s('circle', { cx: 50, cy: 50, r: 49 }),
       cardio: s('rect', { x: 2, y: 20, width: 96, height: 60, rx: 30, transform: 'rotate(6 50 50)' }),
+      skate: s('path', { d: App.burst(5, 0.09) }),
     };
     return { color: 'cream', body: [
       h('h1', { class: 'huge pad' }, 'What are we', h('br'), h('span', { class: 'light' }, 'moving today?')),
@@ -119,6 +121,8 @@
       h('header', { class: 'bar loose' }, round('back', 'Back', () => App.go('start'))),
       h('div', { class: 'banner' }, h('h1', { class: 'huge' }, t.label), App.cat(t.pose, ui.type)),
       ui.type === 'cardio' ? h('section', { class: 'card' }, h('p', {}, 'Start the clock when you step on, and type the distance when you step off.'), btn('Start the clock', () => App.startClock('cardio', 'Treadmill'), 'main wide'), btn('Log one I already did', () => pastSheet('cardio'), 'wide')) : null,
+      ui.type === 'stretch' ? App.planCard() : null,
+      ui.type === 'skate' ? App.skateCard() : null,
       mine.map((r) => routineCard(r)),
       ui.type === 'strength' ? btn('Start an empty workout', App.startEmpty, 'wide') : null,
       ui.type === 'hiit' ? quickTimer() : null,
@@ -139,24 +143,24 @@
     const move = (i, d) => { const [x] = r.items.splice(i, 1); r.items.splice(i + d, 0, x); App.render(); };
     const itemSheet = (i) => {
       const it = i == null ? { name: '', mode: type === 'yoga' ? 'breaths' : 'time', n: type === 'yoga' ? 5 : type === 'hiit' ? 40 : 45 } : { ...r.items[i] };
-      const label = h('input', { type: 'text', value: it.name || '', maxlength: 80, placeholder: type === 'yoga' ? 'Trikonasana' : type === 'hiit' ? 'Jump squats' : 'Pigeon' });
+      const label = h('input', { type: 'text', value: it.name || '', maxlength: 80, placeholder: type === 'yoga' ? 'Trikonasana' : type === 'hiit' ? 'Jump squats' : type === 'skate' ? 'Waltz jump' : 'Pigeon' });
       const holder = h('div', {});
       const steps = () => holder.replaceChildren(lift ? App.stepper('Sets', it.sets, { min: 1, max: 12 }, (v) => { it.sets = v; })
         : it.mode === 'time' ? App.stepper('Hold for', it.n, { min: 5, max: 1800, step: 5, show: App.clock }, (v) => { it.n = v; })
           : App.stepper(it.mode === 'reps' ? 'Times' : 'Breaths', it.n, { min: 1, max: 108 }, (v) => { it.n = v; }));
       steps();
-      const sides = h('input', { type: 'checkbox', checked: it.sides, onchange: (e) => { it.sides = e.target.checked; } });
+      const sides = App.select([['', 'No sides'], ['both', 'Right, then left'], ['right', 'Right only'], ['left', 'Left only']], it.sides ? 'both' : it.side || '', (v) => { it.sides = v === 'both'; if (v === 'right' || v === 'left') it.side = v; else delete it.side; });
       const keep = () => {
         if (!lift) { it.name = label.value.trim(); if (!it.name) { label.focus(); return; } }
         if (i == null) r.items.push(it); else r.items[i] = it;
         App.closeSheet(); App.render();
       };
       App.openSheet(lift ? it.ex : i == null ? 'Add a move' : 'Edit this move', lift ? null : App.field('Name', label),
-        lift ? null : App.field('Count it in', App.select([['time', 'Seconds'], ['breaths', 'Breaths'], ['reps', 'Taps, one per rep']], it.mode, (v) => { it.mode = v; it.n = v === 'time' ? 45 : 5; steps(); })),
-        holder, lift ? null : h('label', { class: 'check' }, sides, 'Do both sides'),
+        lift ? null : App.field('Count it in', App.select([['time', 'Seconds'], ['breaths', 'Breaths'], ['reps', type === 'skate' ? 'Jumps or turns' : 'Taps, one per rep']], it.mode, (v) => { it.mode = v; it.n = v === 'time' ? 45 : 5; steps(); })),
+        holder, lift ? null : App.field('Sides', sides),
         btn('Keep', keep, 'main wide'), i == null ? null : btn('Remove', () => { r.items.splice(i, 1); App.closeSheet(); App.render(); }, 'wide danger'));
     };
-    const info = (x) => (lift ? count(x.sets, 'set') : `${x.mode === 'time' ? App.clock(x.n) : x.mode === 'reps' ? `${x.n} times` : count(x.n, 'breath')}${x.sides ? ', each side' : ''}`);
+    const info = (x) => (lift ? count(x.sets, 'set') : `${x.mode === 'time' ? App.clock(x.n) : x.mode === 'reps' ? `${x.n} times` : count(x.n, 'breath')}${x.sides ? ', each side' : x.side ? `, ${x.side}` : ''}`);
     const save = () => {
       const ok = W.cleanRoutine(r);
       if (!ok) { App.toast(r.items.length ? 'Give it a name first.' : lift ? 'Add an exercise first.' : 'Add a move first.'); if (r.items.length) name.focus(); return; }
@@ -176,6 +180,7 @@
         App.stepper(type === 'hiit' ? 'Rest between moves' : 'Time to change position', r.gap, { min: 0, max: 300, step: type === 'hiit' ? 5 : 1, show: App.clock }, (v) => { r.gap = v; }),
         App.stepper('Rounds', r.rounds, { min: 1, max: 50 }, (v) => { r.rounds = v; }),
         App.stepper('Rest between rounds', r.rest, { min: 0, max: 600, step: 5, show: App.clock }, (v) => { r.rest = v; })),
+      r.link ? h('a', { class: 'btn wide', href: r.link, target: '_blank', rel: 'noopener noreferrer' }, 'Watch the video') : null,
       old ? btn('Delete this routine', () => App.openSheet(`Delete “${old.name}”?`, h('p', {}, 'Workouts you already did with it stay in your history.'), btn('Delete it', () => { App.data.routines = App.data.routines.filter((x) => x.id !== old.id); App.save(); back(); }, 'wide danger')), 'wide danger') : null,
     ] };
   };
@@ -343,6 +348,7 @@
     const set = (k, redraw) => (v) => { d[k] = v; App.save(); if (redraw) App.render(); };
     const name = h('input', { type: 'text', maxlength: 20, value: d.cat, onchange: (e) => { d.cat = e.target.value.trim() || 'Michi'; App.save(); App.render(); App.toast(`${d.cat} approves.`, 'wink'); } });
     const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: App.restore });
+    const pickRoutines = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: App.addRoutines });
     return { color: 'cream', body: [
       h('header', { class: 'bar' }, round('back', 'Back', () => App.go('home')), h('div', { class: 'mid' }, h('h1', {}, 'Settings')), h('span', { class: 'round ghost' })),
       h('section', { class: 'card' }, h('h2', {}, 'You'), App.stepper('Workouts a week', d.goal, { min: 1, max: 14 }, set('goal')),
@@ -354,7 +360,7 @@
           { mix: 'Needs the iPhone off silent mode.', loud: 'May pause your music.', off: 'Timers only show on screen.' }[d.sound]),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.voice, onchange: (e) => { d.voice = e.target.checked; App.save(); App.Sound.speak('Next, downward dog'); } }), 'Say the next move out loud'),
         h('p', { class: 'muted' }, "Keep the app open during a workout. It stops the screen from sleeping, but iPhones don't let it beep while locked.")),
-      h('section', { class: 'card' }, h('h2', {}, 'Bring things in'), btn('Import from Apple Health', App.importSheet, 'wide'), btn('Set up the Health shortcut', App.setupSheet, 'wide'), btn('Import from Strong', App.strongSheet, 'wide')),
+      h('section', { class: 'card' }, h('h2', {}, 'Bring things in'), btn('Import from Apple Health', App.importSheet, 'wide'), btn('Set up the Health shortcut', App.setupSheet, 'wide'), btn('Import from Strong', App.strongSheet, 'wide'), btn('Add routines from a file', () => pickRoutines.click(), 'wide'), pickRoutines),
       h('section', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted' }, 'Everything stays on this phone. Save a backup now and then, because deleting the app deletes your workouts.'),
         btn('Save a backup', App.backup, 'wide'), btn('Restore a backup', () => pick.click(), 'wide'), pick, btn('Erase everything', App.eraseSheet, 'wide danger')),
     ] };

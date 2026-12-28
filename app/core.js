@@ -5,7 +5,7 @@
   const MIN = 60000;
   const LB = 0.45359237;    // kilos in a pound. Weights are always stored in kilos.
   const MILE = 1.609344;    // kilometres in a mile. Distances are always stored in kilometres.
-  const TYPES = ['strength', 'hiit', 'stretch', 'yoga', 'cardio'];
+  const TYPES = ['strength', 'hiit', 'stretch', 'yoga', 'cardio', 'skate'];
   const WALK_MIN = 10;      // minutes of steady walking before the app suggests a session
   const WALK_PACE = 0.05;   // km per minute (3 km/h), slower than this isn't a workout
   const WALK_GAP = 3;       // minutes without distance that end a walk
@@ -109,13 +109,15 @@
   // Practice starts on the right, except Warrior II, which follows on from the left side of Warrior I.
   const leftFirst = (name) => /^virabhadrasana (ii|b|2)$/i.test(name.trim());
 
+  const sidesOf = (it) => (it.sides ? (leftFirst(it.name) ? ['Left side', 'Right side'] : ['Right side', 'Left side']) : it.side === 'right' ? ['Right side'] : it.side === 'left' ? ['Left side'] : ['']);
+
   // Turns a routine into a flat list of steps. phase: ready, work, gap (between moves), rest (between rounds).
   function buildSteps(routine, breath = 5) {
     const work = [];
     const rounds = Math.max(1, routine.rounds || 1);
     for (let r = 1; r <= rounds; r++) {
       for (const it of routine.items) {
-        for (const side of it.sides ? (leftFirst(it.name) ? ['Left side', 'Right side'] : ['Right side', 'Left side']) : ['']) {
+        for (const side of sidesOf(it)) {
           work.push({
             phase: 'work', name: it.name, side, round: r, mode: it.mode, n: it.n,
             secs: it.mode === 'reps' ? 0 : it.mode === 'breaths' ? it.n * breath : it.n,
@@ -133,7 +135,7 @@
   }
 
   // A guess for counted moves (30 seconds a rep suits a sun salutation).
-  const totalSecs = (steps) => steps.reduce((t, s) => t + (s.mode === 'reps' ? s.n * 30 : s.secs), 0);
+  const totalSecs = (steps, rep = 30) => steps.reduce((t, s) => t + (s.mode === 'reps' ? s.n * rep : s.secs), 0);
 
   // The player runs on the clock, not on ticks, so it stays right if the phone sleeps for a moment.
   const player = (steps, now) => ({ steps, i: 0, t0: now, pausedAt: null, reps: 0, done: 0 });
@@ -163,6 +165,13 @@
     p.reps++;
     if (p.reps >= p.steps[p.i].n) next(p, now);
   }
+  // One tap for the whole set, for moves where you can't reach the phone each time. Keeps the count by step, so going back can't count twice.
+  function did(p, now) {
+    if (finished(p) || !counted(p.steps[p.i])) return;
+    p.sets = { ...p.sets, [p.i]: p.steps[p.i].n };
+    next(p, now);
+  }
+  const didTotal = (p) => Object.values(p.sets || {}).reduce((t, n) => t + n, 0);
   function skip(p, now) {
     if (finished(p)) return;
     const done = p.done;
@@ -429,11 +438,12 @@
   // ---------- saved data ----------
   const blank = () => ({
     v: 1, units: 'metric', goal: 3, breath: 5, rest: 90, sound: 'mix', voice: false, cat: 'Michi',
-    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null,
+    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', plan: null, pack: 2,
   });
 
   const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
   const text = (v, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const all = (v) => (Array.isArray(v) ? v : []);
   const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
 
   function cleanSet(s) {
@@ -450,10 +460,22 @@
     else {
       o.items = list(r.items).filter((i) => text(i.name)).map((i) => ({
         name: text(i.name), mode: ['time', 'reps', 'breaths'].includes(i.mode) ? i.mode : 'time', n: num(i.n, 1, 7200) ? Math.round(i.n) : 30, sides: !!i.sides,
+        ...(!i.sides && ['right', 'left'].includes(i.side) ? { side: i.side } : {}),
       }));
       for (const [k, def, hi] of [['rounds', 1, 99], ['gap', 0, 600], ['rest', 0, 600], ['ready', 10, 120]]) o[k] = num(r[k], k === 'rounds' ? 1 : 0, hi) ? Math.round(r[k]) : def;
     }
+    if (link(r.link)) o.link = link(r.link);
     return o.items.length ? o : null;
+  }
+  // Only ordinary web addresses, so a routines file can't carry anything else.
+  const link = (v) => (/^https:\/\/[^\s"'<>]+$/i.test(text(v, 300)) ? text(v, 300) : '');
+
+  function cleanPlan(p) {
+    if (!p || typeof p !== 'object') return null;
+    const goals = all(p.goals).filter((g) => typeof g === 'string' && /^[a-z]{2,12}$/.test(g)).slice(0, 8);
+    const sessions = list(p.sessions).map((s) => { const r = num(s.day, 0, 6) && cleanRoutine({ ...s, type: 'stretch' }); return r ? { ...r, day: Math.round(s.day), ...(text(s.ref) ? { ref: text(s.ref) } : {}) } : null; }).filter(Boolean).slice(0, 7);
+    if (!goals.length || !sessions.length || !num(p.start, 1, 1e14)) return null;
+    return { goals, days: all(p.days).filter((d) => num(d, 0, 6)).map(Math.round), mins: num(p.mins, 5, 90) ? Math.round(p.mins) : 20, mine: all(p.mine).map((x) => text(x)).filter(Boolean), start: p.start, sessions };
   }
   function cleanSession(s) {
     if (!TYPES.includes(s.type) || !num(s.start, 1, 1e14) || !num(s.end, s.start, s.start + 864e5)) return null;
@@ -475,6 +497,9 @@
     if (raw.units === 'imperial') o.units = 'imperial';
     if (raw.sound === 'loud' || raw.sound === 'off') o.sound = raw.sound;
     o.voice = raw.voice === true;
+    if (raw.spin === 'right') o.spin = 'right';
+    o.plan = cleanPlan(raw.plan);
+    if (raw.pack !== 2) o.pack = 1; // saved before skating existed, so the app still has to add those routines
     if (text(raw.cat, 20)) o.cat = text(raw.cat, 20);
     if (num(raw.goal, 1, 14)) o.goal = Math.round(raw.goal);
     if (num(raw.breath, 2, 15)) o.breath = raw.breath;
@@ -503,7 +528,7 @@
   root.Workout = {
     MIN, LB, MILE, TYPES, MAIN, dateKey, midnight, addDays, weekOf, parseDate, round, slug, number,
     oneRep, setsOf, lastSets, bests, broken, volume, progress, weeks, streak,
-    buildSteps, totalSecs, player, finished, counted, elapsed, left, tick, tap, skip, back, pause,
+    buildSteps, totalSecs, player, finished, counted, elapsed, left, tick, tap, did, didTotal, skip, back, pause,
     parseCSV, duration, parseStrong, routinesFrom,
     kindOf, parseHealth, daily, mergeDays, during, findWalks, overlaps, blank, clean, cleanRoutine,
   };

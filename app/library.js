@@ -48,6 +48,10 @@
   ];
   const LAST = [hold('Yoga Mudra', 10), hold('Padmasana', 10), hold('Utpluthih', 10), time('Savasana', 300)];
 
+  // ---------- skating jumps, off the ice ----------
+  const WARM = [time('Warm up: march and swing your arms', 90), time('Easy squats', 40), time('Skip rope, real or pretend', 60), time('Calf raises', 30)];
+  const COOL = [time('Calf stretch', 30, true), time('Quad stretch', 30, true)];
+
   const starters = () => [
     { id: 'lift-a', type: 'strength', name: 'Full body A', items: [{ ex: 'Goblet Squat', sets: 3 }, { ex: 'Bench Press (Dumbbell)', sets: 3 }, { ex: 'Seated Row (Cable)', sets: 3 }, { ex: 'Plank', sets: 3 }] },
     { id: 'lift-b', type: 'strength', name: 'Full body B', items: [{ ex: 'Romanian Deadlift', sets: 3 }, { ex: 'Shoulder Press (Dumbbell)', sets: 3 }, { ex: 'Lat Pulldown', sets: 3 }, { ex: 'Hip Thrust', sets: 3 }] },
@@ -57,6 +61,11 @@
     { id: 'flex-full', type: 'stretch', name: 'Full body stretch', gap: 8, ready: 10, items: [time('Cat and cow', 45), time('Downward dog', 40), time('Low lunge', 45, true), time('Half split', 45, true), time('Pigeon', 60, true), time('Seated forward fold', 60), time('Butterfly', 60), time('Lying twist', 45, true)] },
     { id: 'flex-split', type: 'stretch', name: 'Front splits', gap: 10, ready: 10, items: [time('Low lunge', 60, true), time('Half split', 60, true), time('Quad stretch, back knee bent', 45, true), time('Lying hamstring stretch', 60, true), time('Front split', 60, true), time("Child's pose", 45)] },
     { id: 'flex-top', type: 'stretch', name: 'Neck and shoulders', gap: 5, ready: 5, items: [time('Neck tilt', 30, true), time('Arm across the chest', 30, true), time('Overhead triceps stretch', 30, true), time('Doorway chest stretch', 45), time('Thread the needle', 45, true), time('Puppy pose', 60)] },
+    { id: 'skate-land', type: 'skate', name: 'Balance and landings', gap: 10, ready: 10, items: [...WARM, time('Landing position', 20), time('Landing position', 20), time('Air position', 20), reps('Snap into air position', 6), reps('Waltz jump steps', 5), time('Landing position', 30), time('One-leg sit to a chair', 30, true), time('Side Plank', 25, true), ...COOL] },
+    { id: 'skate-turns', type: 'skate', name: 'First turns', gap: 20, ready: 10, items: [...WARM, reps('Straight jumps', 5), reps('Quarter turns', 8), reps('Quarter turns, the other way', 8), reps('Half turns', 5), reps('Half turns, the other way', 4), reps('Half turns', 5), time('Landing position', 20), time('One-leg sit to a chair', 30, true), time('Plank', 40), ...COOL] },
+    { id: 'skate-full', type: 'skate', name: 'Full turns', gap: 25, ready: 10, items: [...WARM, reps('Straight jumps', 5), reps('Half turns', 5), reps('Half turns, the other way', 4), reps('Snap into air position', 6), reps('Full turns', 4), reps('Full turns', 4), reps('Full turn, hop out', 4), time('Landing position', 20), time('Skater hops', 30), time('Plank', 40), ...COOL] },
+    { id: 'skate-waltz', type: 'skate', name: 'Waltz jump', gap: 25, ready: 10, items: [...WARM, reps('Straight jumps', 5), reps('Half turns', 5), reps('Waltz jump steps', 5), reps('Waltz jump', 5), reps('Waltz jump', 5), reps('Waltz jump', 5), time('Landing position', 20), time('One-leg sit to a chair', 30, true), time('Side Plank', 25, true), ...COOL] },
+    { id: 'skate-single', type: 'skate', name: 'Salchow, toe loop and loop', gap: 30, ready: 10, items: [...WARM, reps('Half turns', 5), reps('Full turn, hop out', 4), reps('Waltz jump', 4), reps('Salchow', 5), reps('Toe loop', 5), reps('Loop', 5), time('Landing position', 20), time('Skater hops', 30), time('Plank', 40), ...COOL] },
     { id: 'yoga-suns', type: 'yoga', name: 'Sun salutations', gap: 5, ready: 5, items: [...SUNS, time('Savasana', 180)] },
     { id: 'yoga-short', type: 'yoga', name: 'Ashtanga, short practice', gap: 10, ready: 5, items: [...SUNS, ...STANDING, ...SEATED_START, ...LAST] },
     { id: 'yoga-half', type: 'yoga', name: 'Ashtanga, half primary', gap: 10, ready: 5, items: [...SUNS, ...STANDING, ...BALANCES, ...SEATED_START, ...SEATED_HALF, NAVASANA, ...BACKBENDS, ...CLOSING, ...LAST] },
@@ -80,6 +89,7 @@
     hiit: ['Go go go!', 'You can do hard things!', 'Fast paws!', 'Stay with it!', 'Strong to the end!', 'Fierce!', 'This is your moment!', "Don't stop now!", 'Claws out!'],
     stretch: ['Soften into it.', 'Breathe into the tight part.', 'No forcing. Just breathing.', 'Longer with every exhale.', 'Relax your jaw.', 'Melt like a cat in the sun.', 'A little further than yesterday.', 'Gentle is good.', 'Your future hips say thanks.'],
     yoga: ['Steady breath.', 'Long inhale, long exhale.', 'Soft face, strong legs.', 'Find your drishti.', 'Breath first, shape second.', 'Exactly where you need to be.', 'A little practice, most days.', 'Root down, grow tall.', 'Let the breath lead.'],
+    skate: ['Up, then around.', 'Soft knees!', 'Land like a cat. I would know.', 'Tight in the air!', 'Quiet landings are the prettiest.', 'Eyes up, chin up.', 'Always on your feet. Mostly.', 'That one had air!', 'Fly!', 'Hold it... and smile.'],
     walk: ['One foot, then the other.', 'Nice pace!', 'Your heart loves this.', 'Prowling along beautifully.', 'Look at you, going places.'],
     done: ['You did it! I never doubted you.', 'That was all you. Be proud.', "Finished! Tomorrow's you says thank you.", 'Workout complete. Treats all round.', 'You kept a promise to yourself.', 'Another one in the book!', 'You were brilliant today.', 'I would clap, but: paws.'],
     short: ['Short still counts. Well done.', 'Something beats nothing, every time.', 'You showed up. That is the habit.'],

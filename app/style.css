@@ -10,6 +10,7 @@
   --pink: #f0bfe3;
   --green: #b6c47f;
   --blue: #bccff4;
+  --ice: #9adbcf;
   --plum: #87306a;
   --bg: var(--cream);
 }
@@ -19,6 +20,7 @@
 .pink, .on-pink { --bg: var(--pink); }
 .green, .on-green { --bg: var(--green); }
 .blue, .on-blue { --bg: var(--blue); }
+.ice, .on-ice { --bg: var(--ice); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -78,7 +80,7 @@ main {
 
 /* cards */
 .card { background: var(--white); border-radius: 28px; padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.card.yellow, .card.coral, .card.pink, .card.green, .card.blue, .routine.yellow, .routine.coral, .routine.pink, .routine.green, .routine.blue { background: var(--bg); }
+.card.yellow, .card.coral, .card.pink, .card.green, .card.blue, .routine.yellow, .routine.coral, .routine.pink, .routine.green, .routine.blue, .card.ice, .routine.ice { background: var(--bg); }
 .card > .btn:not(.wide) { justify-self: start; }
 .figure { font-size: 40px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
 .hero { position: relative; border-radius: 34px; background: var(--bg); padding: 18px 18px 0; display: grid; gap: 10px; overflow: hidden; }
@@ -89,7 +91,7 @@ main {
 .week li { display: grid; justify-items: center; gap: 5px; }
 .week .today small { color: var(--ink); font-weight: 750; }
 .dot { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(21, 18, 15, 0.07); }
-.dot.yellow, .dot.coral, .dot.pink, .dot.green, .dot.blue { background: var(--bg); }
+.dot.yellow, .dot.coral, .dot.pink, .dot.green, .dot.blue, .dot.ice { background: var(--bg); }
 .week .today .dot { box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--ink); }
 .routine { background: var(--white); border-radius: 28px; padding: 10px; display: flex; align-items: center; gap: 8px; }
 .routine .start { flex: 1; min-width: 0; min-height: 56px; border: 0; background: none; padding: 0 4px; display: flex; align-items: center; gap: 14px; text-align: left; }
@@ -107,25 +109,28 @@ main {
 #nav .go { min-width: 0; width: 78px; height: 78px; margin-top: -34px; border-radius: 50%; background: var(--white); color: var(--ink); border: 7px solid var(--ink); }
 
 /* picking a workout */
-.shapes { position: relative; aspect-ratio: 100 / 122; max-width: 440px; width: 100%; margin: 16px auto 0; }
+.shapes { position: relative; aspect-ratio: 100 / 152; max-width: 440px; width: 100%; margin: 16px auto 0; }
 .shape { position: absolute; aspect-ratio: 1; padding: 0; border: 0; background: none; font-size: clamp(18px, 5.4vw, 23px); font-weight: 700; letter-spacing: -0.01em; }
 .shape > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--bg); }
 .shape span { position: relative; display: grid; justify-items: center; gap: 4px; }
-.shape.strength { width: 53%; left: 45%; top: 7%; }
+.shape.strength { width: 53%; left: 45%; top: 5.6%; }
 .shape.strength span { rotate: -9deg; }
-.shape.hiit { width: 41%; left: 2%; top: 3%; }
+.shape.hiit { width: 41%; left: 2%; top: 2.4%; }
 .shape.hiit span { rotate: 7deg; }
-.shape.yoga { width: 51%; left: 0; top: 38%; }
+.shape.yoga { width: 51%; left: 0; top: 30.5%; }
 .shape.yoga span { rotate: -5deg; }
-.shape.stretch { width: 47%; left: 52%; top: 51%; }
+.shape.stretch { width: 47%; left: 52%; top: 41%; }
 .shape.stretch span { rotate: 6deg; }
-.shape.cardio { width: 49%; left: 9%; top: 69%; }
+.shape.cardio { width: 49%; left: 9%; top: 55.5%; }
 .shape.cardio > svg { pointer-events: none; }
 .shape.cardio span { rotate: 6deg; }
-.sneak { position: absolute; width: 27%; left: 63%; top: -6.5%; }
+.shape.skate { width: 48%; left: 47%; top: 68%; }
+.shape.skate span { rotate: -6deg; justify-self: center; max-width: 5em; margin: 0 auto; line-height: 1.1; }
+.sneak { position: absolute; width: 27%; left: 63%; top: -5.2%; }
 .banner { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: -58px; }
 .banner .huge { padding: 0 4px 8px; }
-.banner .cat { height: 150px; width: auto; max-width: 56%; }
+.banner { overflow-x: clip; overflow-clip-margin: 0; }
+.banner .cat { min-width: 0; flex: 0 1 auto; height: 150px; width: auto; max-width: 56%; }
 
 /* top bar during a workout */
 .bar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 4; background: var(--bg); margin: calc(-1 * env(safe-area-inset-top) - 16px) -16px 0; padding: calc(env(safe-area-inset-top) + 12px) 16px 10px; }
@@ -279,3 +284,23 @@ dialog::backdrop { background: rgba(21, 18, 15, 0.55); }
 @keyframes hop { 50% { transform: translateY(-20px); } }
 @keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
+
+/* flexibility program */
+.chip { min-height: 46px; padding: 6px 16px; border: 2px solid var(--ink); border-radius: 23px; background: none; font-weight: 650; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.days .chip { padding: 0; }
+.doses { list-style: none; padding: 0; display: grid; gap: 12px; }
+.doses li { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline; }
+.doses span { color: var(--ink-2); font-size: 15px; }
+.meter { grid-column: 1 / -1; height: 10px; border-radius: 5px; background: rgba(21, 18, 15, 0.1); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 5px; background: var(--ink); }
+.moves { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.moves li:not(.stack) { display: flex; justify-content: space-between; gap: 12px; }
+.moves span { color: var(--ink-2); }
+.moves li:not(.stack) span { flex: none; }
+.how { margin: 0; padding-left: 24px; display: grid; gap: 8px; }
+
+/* skating */
+.posebox.ice { --bg: var(--ice); }
+.posebox.mirror .pose { transform: scaleX(-1); }

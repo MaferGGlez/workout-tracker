@@ -2,6 +2,7 @@
 const W = window.Workout;
 const L = window.Library;
 const P = window.Poses;
+const F = window.Flex;
 const results = [];
 function test(name, fn) { try { fn(); results.push([true, name]); } catch (e) { results.push([false, `${name}: ${e.message}`]); } }
 function eq(got, want, what = '') {
@@ -126,7 +127,7 @@ test('saved data round trip, and damaged data', () => {
   d.sessions = [{ ...lift('2026-12-01', [{ kg: 40, reps: 8 }]), hr: 120 }];
   d.routines = L.starters();
   eq(W.clean(JSON.parse(JSON.stringify(d))), d);
-  eq(W.clean({ sessions: [null, { type: 'x' }, { type: 'yoga', start: 5, end: 1 }], routines: [{ type: 'yoga', name: 'x' }], days: { '../x': {} }, active: { kind: 'player', type: 'yoga', start: 5 } }), W.blank());
+  eq(W.clean({ pack: 2, sessions: [null, { type: 'x' }, { type: 'yoga', start: 5, end: 1 }], routines: [{ type: 'yoga', name: 'x' }], days: { '../x': {} }, active: { kind: 'player', type: 'yoga', start: 5 } }), W.blank());
 });
 test('starter routines are valid and have no duplicate ids', () => {
   const all = L.starters();
@@ -150,6 +151,65 @@ test('the guide is complete: every pose has a drawing, and no number in it is br
   for (const f of Object.values(P.FLOWS)) for (const [art] of f) if (!P.ART.includes(art)) throw new Error(`no drawing ${art}`);
   for (const a of P.ART) if (/NaN|undefined|Infinity/.test(P.draw(a).outerHTML)) throw new Error(`${a} is broken`);
   eq(Object.values(P.FLOWS).map((f) => f.length - 1), [9, 17]);
+});
+
+test('a side kept with a move, and web links only', () => {
+  const r = W.cleanRoutine({ type: 'stretch', name: 'x', link: 'https://www.youtube.com/watch?v=abc', items: [{ name: 'Low lunge', mode: 'time', n: 20, side: 'left' }, { name: 'Pigeon', n: 20, side: 'up' }] });
+  eq([r.items[0].side, 'side' in r.items[1], r.link], ['left', false, 'https://www.youtube.com/watch?v=abc']);
+  eq(W.buildSteps({ ...r, ready: 0, gap: 0 }).map((s) => s.side), ['Left side', '']);
+  eq('link' in W.cleanRoutine({ type: 'yoga', name: 'x', link: 'javascript:alert(1)', items: [{ name: 'a' }] }), false);
+});
+test('stretching minutes are counted for each leg', () => {
+  const t = (name, more) => ({ name, mode: 'time', n: 60, ...more });
+  eq(F.dose([t('Half split', { sides: true })]).ham, { secs: 60, holds: 1 });
+  eq(F.dose([t('Half split', { side: 'right' }), t('Half split', { side: 'left' })]).ham, { secs: 60, holds: 1 });
+  eq(F.dose([t('Front split', { sides: true })]), { ham: { secs: 60, holds: 1 }, hip: { secs: 60, holds: 1 } });
+  eq(F.dose([t('Hug your knees'), t('Rest')]), {});
+  for (const m of F.BANK) if (JSON.stringify(F.areasOf(m.name)) !== JSON.stringify(m.areas)) throw new Error(`${m.name}: ${F.areasOf(m.name)}`);
+});
+test('every program fits its minutes, stays near 10 minutes a muscle and includes the goal pose', () => {
+  const sets = [['front'], ['middle'], ['back'], ['full'], ['front', 'middle'], ['front', 'middle', 'back', 'full']];
+  for (const goals of sets) for (const n of [1, 2, 3, 5, 7]) for (const mins of [10, 20, 30, 45]) {
+    const p = F.build({ goals, days: [0, 1, 2, 3, 4, 5, 6].slice(0, n), mins }, 1e12);
+    const tag = `${goals} ${n}x${mins}`;
+    if (p.sessions.length !== n || new Set(p.sessions.map((s) => s.name)).size !== n) throw new Error(`${tag}: sessions`);
+    for (const s of p.sessions) {
+      if (W.totalSecs(W.buildSteps(s)) > mins * 60 + 15) throw new Error(`${tag}: too long`);
+      if (s.items.length < (mins < 15 ? 4 : 5)) throw new Error(`${tag}: only ${s.items.length} moves`);
+    }
+    const d = F.sum(p.sessions.map((s) => F.dose(s.items)));
+    for (const a of F.areasFor(goals)) if (d[a] && d[a].secs > F.WEEKLY * 1.7) throw new Error(`${tag}: ${a} ${d[a].secs}`);
+    if (goals.length === 1 && F.GOALS[goals[0]].pose && !p.sessions[0].items.some((i) => i.name === F.GOALS[goals[0]].pose)) throw new Error(`${tag}: no goal pose`);
+  }
+});
+test('a program keeps your own routines, survives saving, and follows the week', () => {
+  const own = W.cleanRoutine({ id: 'mine', type: 'stretch', name: 'Mine', items: [{ name: 'Half split', mode: 'time', n: 300, sides: true }] });
+  const p = F.build({ goals: ['front'], days: [0, 2, 4], mins: 20, mine: [own] }, at('2026-12-21T09:00:00'));
+  eq(p.sessions.filter((s) => s.ref === 'mine').length, 1);
+  const alone = F.build({ goals: ['front'], days: [0, 2, 4], mins: 20 }, 1e12);
+  const ham = (x) => F.sum(x.sessions.filter((s) => !s.ref).map((s) => F.dose(s.items))).ham.secs / x.sessions.filter((s) => !s.ref).length;
+  if (!(ham(p) < ham(alone))) throw new Error('own routine was not counted');
+  const d = { ...W.blank(), plan: p };
+  const tidy = (x) => (Array.isArray(x) ? x.map(tidy) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, tidy(x[k])])) : x);
+  eq(tidy(W.clean(JSON.parse(JSON.stringify(d))).plan), tidy(p));
+  eq(W.clean({ plan: { goals: ['front'], sessions: [{ day: 9 }] } }).plan, null);
+  const did = (day) => ({ type: 'stretch', name: p.sessions[0].name, start: at(`${day}T18:00:00`) });
+  eq(F.status(p, [did('2026-12-21')], '2026-12-23'), { done: [true, false, false], next: 1 });
+  eq(F.status(p, [did('2026-12-21')], '2026-12-28').next, 0);
+});
+test('skating: one tap a set, drills explained, and feet swap with the direction', () => {
+  const p = W.player(W.buildSteps({ items: [{ name: 'Half turns', mode: 'reps', n: 5 }, { name: 'Loop', mode: 'reps', n: 3 }], ready: 0 }), 0);
+  W.did(p, 1); W.back(p, 2); W.did(p, 3);
+  eq([W.didTotal(p), p.i], [5, 1]);
+  W.skip(p, 4);
+  eq(W.didTotal(p), 5);
+  const S = window.Skate;
+  eq([S.words('{Take} to {land}, {way}', 'left'), S.words('{Take} to {land}, {way}', 'right')], ['Left to right, left', 'Right to left, right']);
+  eq([S.find('Half turns, the other way').other, S.find('Full turn, hop out').other, S.find('Plank')], [true, false, null]);
+  const skate = L.starters().filter((r) => r.type === 'skate');
+  eq(skate.map((r) => r.name), S.PATH.map((x) => x[0]));
+  for (const r of skate) for (const i of r.items) if (i.mode === 'reps' && !S.find(i.name)) throw new Error(`${i.name} isn't explained`);
+  for (const [k, d] of Object.entries(S.DRILLS)) if (!P.ART.includes(d[0]) || d[2].some((x) => /[{}]/.test(S.words(x, 'left')))) throw new Error(k);
 });
 
 const failed = results.filter((r) => !r[0]).length;
