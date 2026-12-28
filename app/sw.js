@@ -3,7 +3,7 @@ const CACHE = 'workout-app';
 const FILES = ['./', 'style.css', 'core.js', 'library.js', 'cat.js', 'poses.js', 'demo.js', 'app.js', 'guide.js', 'train.js', 'health.js', 'screens.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
@@ -11,7 +11,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const fresh = await fetch(e.request);
+      // no-cache: ask the site if the file changed, so an update never mixes old and new files
+      const fresh = await fetch(e.request, { cache: 'no-cache' });
       if (fresh.ok) await cache.put(e.request.url.split('?')[0], fresh.clone());
       return fresh;
     } catch (err) {
