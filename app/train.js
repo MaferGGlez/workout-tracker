@@ -235,14 +235,16 @@
   }
 
   // ---------- timed routines ----------
-  const sideText = (x) => (x.side ? h('p', { class: 'side' }, x.side) : null);
+  // On one-legged moves, say which leg to stand on, so "right side" can't be misread.
+  const sideName = (x) => (x.side && root.Skills.stands(live().type, x.name) ? `Stand on your ${/left/i.test(x.side) ? 'left' : 'right'} leg` : x.side);
+  const sideText = (x) => (x.side ? h('p', { class: 'side' }, sideName(x)) : null);
   function announce(p) {
     const step = p.steps[p.i];
     if (!step) return;
     const a = live();
     if (step.phase === 'work') { a.line = L.say(App.TYPE[a.type].say); Sound.go(); } else { a.line = L.say('rest'); if (p.i) Sound.rest(); }
     const upcoming = step.phase === 'work' ? step : p.steps[p.i + 1];
-    if (upcoming) Sound.speak(`${step.phase === 'work' ? '' : 'Next, '}${upcoming.name}${upcoming.side ? `, ${upcoming.side}` : ''}`);
+    if (upcoming) Sound.speak(`${step.phase === 'work' ? '' : 'Next, '}${upcoming.name}${upcoming.side ? `, ${sideName(upcoming)}` : ''}`);
   }
 
   // Runs any change to the player, then redraws if the step changed.
@@ -263,7 +265,7 @@
   function savePlayer(stop) {
     const a = live();
     const x = base(a, stop);
-    const count = a.type === 'skate' ? W.didTotal(a.player) : a.player.done;
+    const count = W.SKILLS.includes(a.type) ? W.didTotal(a.player) : a.player.done;
     if (count) x.count = count;
     end(x);
   }
@@ -277,11 +279,11 @@
   }
 
   // Pops up the pose. The timer waits while you look, and carries on when you close it.
-  function peekPose(name) {
+  function peekPose(name, side) {
     const a = live();
     const running = a.player.pausedAt == null;
     if (running) drive(W.pause);
-    if (live().type === 'skate') root.Skate.sheet(name); else App.poseSheet(name);
+    if (W.SKILLS.includes(live().type)) root.Skills.sheet(live().type, name, side); else App.poseSheet(name);
     App.$('sheet').addEventListener('close', () => { if (running && live() === a && a.player.pausedAt != null) drive(W.pause); }, { once: true });
   }
 
@@ -295,12 +297,12 @@
     const rounds = p.steps[p.steps.length - 1].round;
     const total = p.steps.filter((x) => x.phase === 'work').length;
     const nth = p.steps.slice(0, p.i + (work ? 1 : 2)).filter((x) => x.phase === 'work').length;
-    const pose = a.type === 'skate' ? root.Skate.find(show.name) && show.name : root.Poses.find(show.name);
+    const pose = W.SKILLS.includes(a.type) ? root.Skills.find(a.type, show.name) && show.name : root.Poses.find(show.name);
     parts = {};
     const label = { ready: 'Get ready for', gap: a.type === 'hiit' ? 'Rest. Next up' : 'Move into', rest: 'Rest between rounds. Next up', work: p.pausedAt != null ? 'Paused' : a.type === 'hiit' ? 'Work' : 'Hold' }[step.phase];
     const stance = !work ? (step.phase === 'ready' ? 'look' : 'happy') : App.TYPE[a.type].pose;
     let middle;
-    if (work && step.mode === 'reps' && a.type === 'skate') {
+    if (work && step.mode === 'reps' && W.SKILLS.includes(a.type)) {
       middle = h('button', { class: 'tapper', 'aria-label': `Done with all ${step.n}`, onclick: () => { Sound.wake(); Sound.tick(); drive(W.did); } },
         h('b', {}, String(step.n)), h('span', {}, step.n === 1 ? 'time' : 'times'), h('small', {}, 'Tap when you finish'));
     } else if (work && step.mode === 'reps') {
@@ -313,7 +315,7 @@
       if (middle.classList.contains('breathing')) middle.style.setProperty('--breath', `${App.data.breath}s`);
     }
     return { color: work ? App.TYPE[a.type].color : a.type === 'cardio' || a.type === 'hiit' ? 'blue' : 'cream', nav: false, body: h('div', { class: 'player' },
-      h('header', { class: 'bar' }, round('close', 'Finish early', stopPlayer), h('div', { class: 'mid' }, h('span', {}, a.name), h('span', { class: 'nums' }, rounds > 1 ? `Round ${show.round} of ${rounds}` : `${nth} of ${total}`)), pose ? round('help', `Show me ${show.name}`, () => peekPose(pose)) : h('span', { class: 'round ghost' })),
+      h('header', { class: 'bar' }, round('close', 'Finish early', stopPlayer), h('div', { class: 'mid' }, h('span', {}, a.name), h('span', { class: 'nums' }, rounds > 1 ? `Round ${show.round} of ${rounds}` : `${nth} of ${total}`)), pose ? round('help', `Show me ${show.name}`, () => peekPose(pose, show.side)) : h('span', { class: 'round ghost' })),
       h('div', { class: 'now' }, h('p', { class: 'phase' }, work && step.mode === 'reps' ? 'Repeat' : label), h('h1', {}, show.name), sideText(show)),
       middle,
       h('div', { class: 'coach' }, App.cat(stance, a.type), h('p', {}, a.line)),
@@ -434,7 +436,7 @@
       x.entries && x.entries.length ? tile(String(x.entries.reduce((t, e) => t + e.sets.length, 0)), 'sets') : null,
       reps ? tile(App.big(reps), 'reps') : null,
       kg ? tile(App.big(App.showKg(kg)), `${App.kgUnit()} lifted`) : null,
-      x.count ? tile(String(x.count), x.type === 'yoga' ? 'counted' : x.type === 'skate' ? 'jumps and turns' : 'moves') : null,
+      x.count ? tile(String(x.count), x.type === 'yoga' ? 'counted' : App.TYPE[x.type].counted || 'moves') : null,
       x.km ? tile(String(App.showKm(x.km)), App.kmUnit()) : null,
       x.km && x.type === 'cardio' ? tile(clock((x.end - x.start) / 1000 / App.showKm(x.km)), `min per ${App.kmUnit()}`) : null,
       x.hr ? tile(String(x.hr), 'average heart rate') : null,

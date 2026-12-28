@@ -127,7 +127,7 @@ test('saved data round trip, and damaged data', () => {
   d.sessions = [{ ...lift('2026-12-01', [{ kg: 40, reps: 8 }]), hr: 120 }];
   d.routines = L.starters();
   eq(W.clean(JSON.parse(JSON.stringify(d))), d);
-  eq(W.clean({ pack: 2, sessions: [null, { type: 'x' }, { type: 'yoga', start: 5, end: 1 }], routines: [{ type: 'yoga', name: 'x' }], days: { '../x': {} }, active: { kind: 'player', type: 'yoga', start: 5 } }), W.blank());
+  eq(W.clean({ pack: 3, sessions: [null, { type: 'x' }, { type: 'yoga', start: 5, end: 1 }], routines: [{ type: 'yoga', name: 'x' }], days: { '../x': {} }, active: { kind: 'player', type: 'yoga', start: 5 } }), W.blank());
 });
 test('starter routines are valid and have no duplicate ids', () => {
   const all = L.starters();
@@ -203,13 +203,40 @@ test('skating: one tap a set, drills explained, and feet swap with the direction
   eq([W.didTotal(p), p.i], [5, 1]);
   W.skip(p, 4);
   eq(W.didTotal(p), 5);
-  const S = window.Skate;
-  eq([S.words('{Take} to {land}, {way}', 'left'), S.words('{Take} to {land}, {way}', 'right')], ['Left to right, left', 'Right to left, right']);
-  eq([S.find('Half turns, the other way').other, S.find('Full turn, hop out').other, S.find('Plank')], [true, false, null]);
-  const skate = L.starters().filter((r) => r.type === 'skate');
-  eq(skate.map((r) => r.name), S.PATH.map((x) => x[0]));
-  for (const r of skate) for (const i of r.items) if (i.mode === 'reps' && !S.find(i.name)) throw new Error(`${i.name} isn't explained`);
-  for (const [k, d] of Object.entries(S.DRILLS)) if (!P.ART.includes(d[0]) || d[2].some((x) => /[{}]/.test(S.words(x, 'left')))) throw new Error(k);
+  const S = window.Skills;
+  const skate = (way) => S.words('{Take} to {land}, {way}', S.SKILLS.skate.words(way));
+  eq([skate('left'), skate('right')], ['Left to right, left', 'Right to left, right']);
+  eq(S.words('Stand {stand}, work {work}', S.SKILLS.turn.words('right')), 'Stand left, work right');
+  eq(S.words('Stand {stand}, lift {lift}', S.SKILLS.trick.words('right')), 'Stand right, lift left');
+  eq([S.find('skate', 'Half turns, the other way').other, S.find('skate', 'Full turn, hop out').other, S.find('hand', 'Plank'), S.find('yoga', 'Crow')], [true, false, null, null]);
+  eq([S.stands('trick', 'Scale'), S.stands('trick', 'Bridge'), S.stands('hiit', 'Scale')], [true, false, false]);
+});
+
+test('every step of every path has a routine, and every move in it is explained', () => {
+  const S = window.Skills;
+  eq(Object.keys(S.SKILLS), W.SKILLS);
+  const shared = /warm up|low lunge|half split|lying twist|child's pose|plank$|stretch$|circles|cat and cow|puppy pose|easy squats|skip rope|calf raises|side plank/i;
+  for (const [type, x] of Object.entries(S.SKILLS)) {
+    const mine = L.starters().filter((r) => r.type === type);
+    eq(mine.map((r) => r.name), x.path.map((p) => p[0]));
+    const used = new Set();
+    for (const r of mine) {
+      if (JSON.stringify(W.cleanRoutine(r).items.map((i) => i.name)) !== JSON.stringify(r.items.map((i) => i.name))) throw new Error(`${r.name} changes when saved`);
+      const min = W.totalSecs(W.buildSteps(r), 5) / 60;
+      if (min < 6 || min > 32) throw new Error(`${r.name} takes ${min} min`);
+      for (const i of r.items) { const f = S.find(type, i.name); if (f) used.add(f.name); else if (!shared.test(i.name)) throw new Error(`${i.name} isn't explained`); }
+    }
+    for (const [k, d] of Object.entries(x.drills)) {
+      if (!P.ART.includes(d[0])) throw new Error(`${k} has no drawing`);
+      if (!used.has(k)) throw new Error(`${k} is never practised`);
+      for (const side of ['left', 'right']) for (const text of [...d[2], d[3] || '']) if (/[{}]/.test(S.words(text, x.words(side)))) throw new Error(`${k}: ${text}`);
+      if (d[4] === 'stand') for (const r of mine) for (const i of r.items) if (S.find(type, i.name) && S.find(type, i.name).name === k && !i.sides && !/passé/i.test(k)) throw new Error(`${r.name}: ${k} needs both sides`);
+    }
+  }
+});
+test('sections picked and paths kept when saved, and older data gets marked for new routines', () => {
+  eq([W.clean({ turn: 'left', split: 'left' }).turn, W.clean({ split: 'left' }).split, W.clean({ turn: 'up' }).turn], ['left', 'left', 'right']);
+  eq([W.clean({}).pack, W.clean({ pack: 2 }).pack, W.clean({ pack: 3 }).pack, W.clean({ pack: 99 }).pack], [1, 2, 3, 1]);
 });
 
 // ---------- the Health export ----------

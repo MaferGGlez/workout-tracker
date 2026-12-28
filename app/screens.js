@@ -88,12 +88,12 @@
       stretch: s('path', { d: App.burst(6, 0.07) }),
       yoga: s('circle', { cx: 50, cy: 50, r: 49 }),
       cardio: s('rect', { x: 2, y: 20, width: 96, height: 60, rx: 30, transform: 'rotate(6 50 50)' }),
-      skate: s('path', { d: App.burst(5, 0.09) }),
+      skills: s('path', { d: App.burst(5, 0.09) }),
     };
     return { color: 'cream', body: [
       h('h1', { class: 'huge pad' }, 'What are we', h('br'), h('span', { class: 'light' }, 'moving today?')),
-      h('div', { class: 'shapes' }, h('div', { class: 'sneak' }, App.cat('peek')), W.TYPES.map((t) => h('button', { class: `shape ${t} ${TYPE[t].color}`, onclick: () => App.go('type', { type: t }) },
-        s('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, shape[t]), h('span', {}, icon(t, 28), TYPE[t].label)))),
+      h('div', { class: 'shapes' }, h('div', { class: 'sneak' }, App.cat('peek')), Object.keys(shape).map((t) => h('button', { class: `shape ${t} ${t === 'skills' ? 'ice' : TYPE[t].color}`, onclick: () => (t === 'skills' ? App.go('skills') : App.go('type', { type: t })) },
+        s('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' }, shape[t]), h('span', {}, icon(t, 28), t === 'skills' ? 'New tricks' : TYPE[t].label)))),
       btn('Add a past workout', () => pastSheet('strength'), 'wide'),
     ] };
   };
@@ -118,11 +118,11 @@
     const t = TYPE[ui.type];
     const mine = App.data.routines.filter((r) => r.type === ui.type);
     return { color: t.color, body: [
-      h('header', { class: 'bar loose' }, round('back', 'Back', () => App.go('start'))),
+      h('header', { class: 'bar loose' }, round('back', 'Back', () => App.go(W.SKILLS.includes(ui.type) ? 'skills' : 'start'))),
       h('div', { class: 'banner' }, h('h1', { class: 'huge' }, t.label), App.cat(t.pose, ui.type)),
       ui.type === 'cardio' ? h('section', { class: 'card' }, h('p', {}, 'Start the clock when you step on, and type the distance when you step off.'), btn('Start the clock', () => App.startClock('cardio', 'Treadmill'), 'main wide'), btn('Log one I already did', () => pastSheet('cardio'), 'wide')) : null,
       ui.type === 'stretch' ? App.planCard() : null,
-      ui.type === 'skate' ? App.skateCard() : null,
+      W.SKILLS.includes(ui.type) ? App.skillCard(ui.type) : null,
       mine.map((r) => routineCard(r)),
       ui.type === 'strength' ? btn('Start an empty workout', App.startEmpty, 'wide') : null,
       ui.type === 'hiit' ? quickTimer() : null,
@@ -143,7 +143,7 @@
     const move = (i, d) => { const [x] = r.items.splice(i, 1); r.items.splice(i + d, 0, x); App.render(); };
     const itemSheet = (i) => {
       const it = i == null ? { name: '', mode: type === 'yoga' ? 'breaths' : 'time', n: type === 'yoga' ? 5 : type === 'hiit' ? 40 : 45 } : { ...r.items[i] };
-      const label = h('input', { type: 'text', value: it.name || '', maxlength: 80, placeholder: type === 'yoga' ? 'Trikonasana' : type === 'hiit' ? 'Jump squats' : type === 'skate' ? 'Waltz jump' : 'Pigeon' });
+      const label = h('input', { type: 'text', value: it.name || '', maxlength: 80, placeholder: type === 'yoga' ? 'Trikonasana' : type === 'hiit' ? 'Jump squats' : { skate: 'Waltz jump', turn: 'Pirouette', trick: 'Heel stretch', hand: 'Crow' }[type] || 'Pigeon' });
       const holder = h('div', {});
       const steps = () => holder.replaceChildren(lift ? App.stepper('Sets', it.sets, { min: 1, max: 12 }, (v) => { it.sets = v; })
         : it.mode === 'time' ? App.stepper('Hold for', it.n, { min: 5, max: 1800, step: 5, show: App.clock }, (v) => { it.n = v; })
@@ -156,7 +156,7 @@
         App.closeSheet(); App.render();
       };
       App.openSheet(lift ? it.ex : i == null ? 'Add a move' : 'Edit this move', lift ? null : App.field('Name', label),
-        lift ? null : App.field('Count it in', App.select([['time', 'Seconds'], ['breaths', 'Breaths'], ['reps', type === 'skate' ? 'Jumps or turns' : 'Taps, one per rep']], it.mode, (v) => { it.mode = v; it.n = v === 'time' ? 45 : 5; steps(); })),
+        lift ? null : App.field('Count it in', App.select([['time', 'Seconds'], ['breaths', 'Breaths'], ['reps', W.SKILLS.includes(type) ? 'Times' : 'Taps, one per rep']], it.mode, (v) => { it.mode = v; it.n = v === 'time' ? 45 : 5; steps(); })),
         holder, lift ? null : App.field('Sides', sides),
         btn('Keep', keep, 'main wide'), i == null ? null : btn('Remove', () => { r.items.splice(i, 1); App.closeSheet(); App.render(); }, 'wide danger'));
     };

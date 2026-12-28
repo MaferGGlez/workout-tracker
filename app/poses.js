@@ -57,13 +57,14 @@
       h: `<g transform="translate(${n(h[0])} ${n(h[1])}) rotate(${n(turn)}) scale(.235) translate(-100 -84)">${HEAD}</g>`,
     };
     const pts = [c, hip, ...(q.m ? [q.m] : []), [h[0] - 17, h[1] - 17], [h[0] + 17, h[1] + 17], ...(q.a ? armPoints(s, q.a) : []), ...(q.b ? armPoints(S, q.b) : []), ...(q.l ? legPoints(p, q.l) : []), ...(q.r ? legPoints(P, q.r) : [])];
+    if (q.wall) pts.push([q.wall - 4, 60]);
     const xs = pts.map((t) => t[0]);
     const top = Math.min(...pts.map((t) => t[1])) - 12;
     const w = Math.max(132, Math.max(...xs) - Math.min(...xs) + 26);
     const x = (Math.max(...xs) + Math.min(...xs)) / 2 - w / 2;
     const y = Math.min(top, 58);
     const holder = document.createElement('div');
-    holder.innerHTML = `<svg class="pose" xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(FLOOR + 7 - y)}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M${n(x + 6)} ${FLOOR + 4}H${n(x + w - 6)}" stroke="${INK}" stroke-width="1.500" opacity=".35"/>${[...(q.order || 'brltha')].map((k) => parts[k]).join('')}</svg>`;
+    holder.innerHTML = `<svg class="pose" xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(w)} ${n(FLOOR + 7 - y)}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M${n(x + 6)} ${FLOOR + 4}H${n(x + w - 6)}" stroke="${INK}" stroke-width="1.500" opacity=".35"/>${q.wall ? `<path d="M${q.wall} ${n(y + 4)}V${FLOOR + 4}" stroke="${INK}" stroke-width="1.500" opacity=".35"/>` : ''}${[...(q.order || 'brltha')].map((k) => parts[k]).join('')}</svg>`;
     return holder.firstChild;
   }
 
@@ -76,6 +77,35 @@
     skatePrep: { front: 1, s: [92, 58], S: [108, 58], p: [96, 97], P: [104, 97], h: [100, 34, 0], a: [52, 66], b: [120, 78, 96, 74], l: [82, 116, 92, 137, 150], r: [118, 116, 108, 137, 30], order: 'rltabh' },
     skateAir: { front: 1, s: [92, 46], S: [108, 46], p: [97, 84], P: [103, 84], h: [100, 22, 0], a: [76, 64, 92, 62], b: [118, 68, 90, 70], l: [96, 124, 95], r: [104, 104, 92, 122, 100], order: 'lrtabh' },
     skateStep: { s: [100, 50], p: [94, 88], h: [106, 27, 6], a: [140, 40], b: [134, 34], l: [122, 78, 124, 108, 20], r: [90, 137, 0, 0], order: 'brtlha' },
+    // Dance turns, turning right and standing on the left leg. Mirrored for turning left.
+    turnPlie: { front: 1, s: [92, 48], S: [108, 48], p: [97, 90], P: [103, 90], h: [100, 24, 0], a: [72, 62, 84, 82], b: [128, 62, 116, 82], l: [68, 112, 92, 134, 165], r: [132, 112, 108, 134, 15], order: 'rltabh' },
+    turnRise: { front: 1, s: [92, 21], S: [108, 21], p: [97, 63], P: [103, 63], h: [100, -3, 0], a: [72, 34, 91, 48], b: [128, 34, 109, 48], l: [96, 128, 95], r: [104, 128, 85], order: 'rltabh' },
+    turnStep: { front: 1, s: [92, 21], S: [108, 21], p: [97, 63], P: [103, 63], h: [100, -3, 0], a: [72, 34, 91, 48], b: [128, 34, 109, 48], l: [86, 128, 95], r: [114, 128, 85], order: 'rltabh' },
+    turnPasse: { front: 1, s: [92, 21], S: [108, 21], p: [97, 63], P: [103, 63], h: [100, -3, 0], a: [72, 34, 91, 48], b: [128, 34, 109, 48], l: [67, 80, 95, 96, 50], r: [103, 128, 88], order: 'rltabh' },
+    turnPrep: { front: 1, s: [92, 52], S: [108, 52], p: [96, 93], P: [104, 93], h: [100, 28, 0], a: [72, 64, 94, 72], b: [152, 58], l: [76, 118, 78, 134, 130], r: [118, 114, 110, 137, 40], order: 'lrtabh' },
+    turnSpot: { s: [100, 30], p: [100, 72], h: [100, 6, 0], a: [116, 48, 136, 40], b: [114, 44, 134, 36], l: [106, 137, 0], r: [92, 137, 0], order: 'brltha' },
+    // Flexibility tricks, standing on the right leg. Mirrored for the left.
+    trickBalance: { s: [100, 30], p: [100, 72], a: [84, 52, 98, 66], b: [118, 48, 104, 64], l: stand, r: [130, 62, 126, 95, 40], order: 'brltha' },
+    trickFront: { s: [97, 30], p: [100, 73], h: [96, 7, -3], a: [82, 52, 98, 66], l: stand, r: [165, 60, -45], order: 'rltha' },
+    trickArab: { s: [112, 37], p: [99, 77], h: [121, 15, 10], a: [154, 58], b: [152, 54], l: [99, 137, 0], r: [37, 78, 175], order: 'brltha' },
+    trickHeel: { s: [96, 31], p: [100, 73], h: [92, 8, -5], a: [58, 14], b: [118, 36, 135, 22], l: stand, r: [133, 15, -65], order: 'brltha' },
+    trickChest: { s: [136, 118], p: [98, 132], m: [118, 130], h: [155, 104, 28], a: [120, 104, 140, 98], l: [32, 134, 180], r: [30, 134, 180], order: 'rltha' },
+    trickSplit: { s: [125, 104], p: [100, 72], h: [124, 121, 176], a: [118, 138], b: [128, 138], l: stand, r: [82, 8, -100], order: 'brltha' },
+    trickScale: { s: [137, 62], p: [98, 75], h: [158, 50, 28], a: [176, 38], b: [112, 26], l: [98, 137, 0], r: [40, 45, 208], order: 'brltha' },
+    trickLunge: { s: [94, 66], p: [96, 107], m: [101, 87], h: [98, 43, -4], a: [76, 78, 60, 94], b: [128, 100], l: [66, 128, 58, 98, -80], r: [128, 108, 128, 137, 0], order: 'brltah' },
+    trickScorpion: { s: [114, 40], p: [98, 78], m: [111, 60], h: [128, 21, 14], a: [106, 16, 86, 22], b: [102, 14, 84, 20], l: [98, 137, 0], r: [66, 64, 82, 32, -40], order: 'brltha' },
+    trickNeedle: { s: [117, 44], p: [98, 80], m: [112, 65], h: [132, 27, 18], a: [112, 20, 91, 12], b: [108, 17, 88, 8], l: [98, 137, 0], r: [82, 15, -95], order: 'brltha' },
+    // Handstands. wall: where the wall is.
+    handWrist: { s: [124, 97], p: [82, 98], h: [146, 88, 20], a: [122, 138], b: [127, 138], l: [82, 132, 50, 137, 180], r: [86, 132, 54, 137, 180] },
+    handPlank: { s: [142, 97], p: [101, 108], h: [164, 90, 40], a: [140, 138], b: [145, 138], l: [36, 131, 80], r: [33, 131, 80] },
+    handHollow: { s: [68, 124], p: [108, 132], h: [50, 110, -50], a: [26, 104], b: [28, 100], l: [173, 116, -35], r: [174, 112, -35], order: 'brlhta' },
+    handCrow: { s: [114, 97], p: [80, 88], h: [136, 90, 40], a: [100, 114, 114, 138], b: [104, 116, 119, 138], l: [106, 109, 74, 118, 160], r: [110, 106, 78, 113, 160], order: 'brtalh' },
+    handLow: { wall: 34, s: [120, 94], p: [102, 56], h: [140, 111, 162], a: [122, 138], b: [127, 138], l: [44, 86, 150], r: [44, 82, 150], order: 'brltah' },
+    handWall: { wall: 80, s: [102, 93], p: [99, 51], h: [121, 110, 164], a: [104, 138], b: [108, 138], l: [91, -15, -115], r: [93, -15, -115], order: 'brltah' },
+    handPull: { wall: 80, s: [102, 93], p: [100, 51], h: [121, 110, 164], a: [104, 138], b: [108, 138], l: [100, -16, -90], r: [90, -14, -115], order: 'brltah' },
+    handCart: { front: 1, s: [92, 93], S: [108, 93], p: [97, 52], P: [103, 52], h: [100, 116, 180], a: [70, 134], b: [130, 134], l: [44, 11, -140], r: [156, 11, -40], order: 'rltabh' },
+    handKick: { s: [122, 95], p: [102, 58], h: [143, 111, 160], a: [126, 138], b: [131, 138], l: [72, 76, 52, 100, 150], r: [82, -6, -105], order: 'brltah' },
+    handFree: { s: [100, 93], p: [100, 51], h: [119, 110, 164], a: [101, 138], b: [105, 138], l: [100, -16, -90], r: [103, -16, -90], order: 'brltah' },
     samasthiti: { s: [100, 30], p: [100, 72], a: [104, 76], b: [97, 76], l: stand, r: [97, 137, 0] },
     armsUp: { s: [102, 30], p: [100, 72], h: [93, 8, -6], a: [116, -14], b: [111, -15], l: stand, r: [97, 137, 0], order: 'brltha' },
     foldA: { s: [125, 105], p: [100, 72], h: [124, 122, 176], a: [118, 138], b: [122, 138], l: stand, r: [97, 137, 0], order: 'brlath' },

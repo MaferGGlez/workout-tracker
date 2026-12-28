@@ -5,7 +5,8 @@
   const MIN = 60000;
   const LB = 0.45359237;    // kilos in a pound. Weights are always stored in kilos.
   const MILE = 1.609344;    // kilometres in a mile. Distances are always stored in kilometres.
-  const TYPES = ['strength', 'hiit', 'stretch', 'yoga', 'cardio', 'skate'];
+  const TYPES = ['strength', 'hiit', 'stretch', 'yoga', 'cardio', 'skate', 'turn', 'trick', 'hand'];
+  const SKILLS = TYPES.slice(5); // learned step by step
   const WALK_MIN = 10;      // minutes of steady walking before the app suggests a session
   const WALK_PACE = 0.05;   // km per minute (3 km/h), slower than this isn't a workout
   const WALK_GAP = 3;       // minutes without distance that end a walk
@@ -438,7 +439,7 @@
   // ---------- saved data ----------
   const blank = () => ({
     v: 1, units: 'metric', goal: 3, breath: 5, rest: 90, sound: 'mix', voice: false, cat: 'Michi',
-    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', plan: null, pack: 2, skip: [],
+    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', turn: 'right', split: 'right', plan: null, pack: 3, skip: [],
   });
 
   const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
@@ -498,8 +499,10 @@
     if (raw.sound === 'loud' || raw.sound === 'off') o.sound = raw.sound;
     o.voice = raw.voice === true;
     if (raw.spin === 'right') o.spin = 'right';
+    if (raw.turn === 'left') o.turn = 'left';
+    if (raw.split === 'left') o.split = 'left';
     o.plan = cleanPlan(raw.plan);
-    if (raw.pack !== 2) o.pack = 1; // saved before skating existed, so the app still has to add those routines
+    o.pack = num(raw.pack, 1, 3) ? Math.round(raw.pack) : 1; // which starter routines this phone already has
     if (text(raw.cat, 20)) o.cat = text(raw.cat, 20);
     if (num(raw.goal, 1, 14)) o.goal = Math.round(raw.goal);
     if (num(raw.breath, 2, 15)) o.breath = raw.breath;
@@ -527,7 +530,7 @@
   }
 
   root.Workout = {
-    MIN, LB, MILE, TYPES, MAIN, dateKey, midnight, addDays, weekOf, parseDate, round, slug, number,
+    MIN, LB, MILE, TYPES, SKILLS, MAIN, dateKey, midnight, addDays, weekOf, parseDate, round, slug, number,
     oneRep, setsOf, lastSets, bests, broken, volume, progress, weeks, streak,
     buildSteps, totalSecs, player, finished, counted, elapsed, left, tick, tap, did, didTotal, skip, back, pause,
     parseCSV, duration, parseStrong, routinesFrom,

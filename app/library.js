@@ -20,7 +20,7 @@
   ];
 
   // ---------- yoga ----------
-  const reps = (name, n) => ({ name, mode: 'reps', n });
+  const reps = (name, n, sides) => ({ name, mode: 'reps', n, ...(sides ? { sides } : {}) });
   const hold = (name, n = 5) => ({ name, mode: 'breaths', n });
   const both = (name, n = 5) => ({ name, mode: 'breaths', n, sides: true });
   const time = (name, n, sides) => ({ name, mode: 'time', n, sides });
@@ -52,6 +52,16 @@
   const WARM = [time('Warm up: march and swing your arms', 90), time('Easy squats', 40), time('Skip rope, real or pretend', 60), time('Calf raises', 30)];
   const COOL = [time('Calf stretch', 30, true), time('Quad stretch', 30, true)];
 
+  // ---------- dance turns ----------
+  const TWARM = [time('Warm up: march and swing your arms', 60), time('Ankle circles', 20, true), reps('Pliés', 8), reps('Rises', 10)];
+  const TCOOL = [time('Calf stretch', 30, true), time('Ankle circles', 20, true)];
+  // ---------- flexibility tricks ----------
+  const KWARM = [time('Warm up: march and swing your arms', 90), time('Leg swings', 25, true), time('Low lunge', 40, true), time('Half split', 40, true)];
+  const KCOOL = [time('Lying twist', 30, true), time("Child's pose", 45)];
+  // ---------- handstands ----------
+  const WRISTS = [reps('Wrist rocks', 10), reps('Backward wrist rocks', 10), reps('Palm lifts', 10), reps('Plank push', 10)];
+  const HCOOL = [time('Wrist stretch', 20, true), time("Child's pose", 45)];
+
   const starters = () => [
     { id: 'lift-a', type: 'strength', name: 'Full body A', items: [{ ex: 'Goblet Squat', sets: 3 }, { ex: 'Bench Press (Dumbbell)', sets: 3 }, { ex: 'Seated Row (Cable)', sets: 3 }, { ex: 'Plank', sets: 3 }] },
     { id: 'lift-b', type: 'strength', name: 'Full body B', items: [{ ex: 'Romanian Deadlift', sets: 3 }, { ex: 'Shoulder Press (Dumbbell)', sets: 3 }, { ex: 'Lat Pulldown', sets: 3 }, { ex: 'Hip Thrust', sets: 3 }] },
@@ -66,6 +76,22 @@
     { id: 'skate-full', type: 'skate', name: 'Full turns', gap: 25, ready: 10, items: [...WARM, reps('Straight jumps', 5), reps('Half turns', 5), reps('Half turns, the other way', 4), reps('Snap into air position', 6), reps('Full turns', 4), reps('Full turns', 4), reps('Full turn, hop out', 4), time('Landing position', 20), time('Skater hops', 30), time('Plank', 40), ...COOL] },
     { id: 'skate-waltz', type: 'skate', name: 'Waltz jump', gap: 25, ready: 10, items: [...WARM, reps('Straight jumps', 5), reps('Half turns', 5), reps('Waltz jump steps', 5), reps('Waltz jump', 5), reps('Waltz jump', 5), reps('Waltz jump', 5), time('Landing position', 20), time('One-leg sit to a chair', 30, true), time('Side Plank', 25, true), ...COOL] },
     { id: 'skate-single', type: 'skate', name: 'Salchow, toe loop and loop', gap: 30, ready: 10, items: [...WARM, reps('Half turns', 5), reps('Full turn, hop out', 4), reps('Waltz jump', 4), reps('Salchow', 5), reps('Toe loop', 5), reps('Loop', 5), time('Landing position', 20), time('Skater hops', 30), time('Plank', 40), ...COOL] },
+    { id: 'turn-balance', type: 'turn', name: 'Balance first', gap: 10, ready: 10, items: [...TWARM, time('High balance', 15), time('High balance', 20), time('Passé balance', 20, true), reps('Spotting steps', 4), reps('Spotting steps, the other way', 4), time('Plank', 30), ...TCOOL] },
+    { id: 'turn-quarter', type: 'turn', name: 'Quarter turns', gap: 15, ready: 10, items: [...TWARM, time('Passé balance', 20, true), time('Turn preparation', 15), reps('Up to passé', 6), reps('Quarter turns', 8), reps('Up to passé, the other way', 6), reps('Quarter turns, the other way', 8), reps('Spotting steps', 4), time('High balance', 20), ...TCOOL] },
+    { id: 'turn-chaine', type: 'turn', name: 'Chaînés', gap: 20, ready: 10, items: [...TWARM, reps('Spotting steps', 4), reps('Half turn steps', 8), reps('Half turn steps, the other way', 8), reps('Chaînés', 4), reps('Chaînés', 4), reps('Chaînés, the other way', 4), time('Passé balance', 20, true), time('Plank', 30), ...TCOOL] },
+    { id: 'turn-half', type: 'turn', name: 'Half pirouettes', gap: 20, ready: 10, items: [...TWARM, time('Passé balance', 25, true), reps('Up to passé', 5), reps('Quarter turns', 4), reps('Half pirouettes', 5), reps('Half pirouettes', 5), reps('Half pirouettes, the other way', 5), reps('Chaînés', 4), time('High balance', 20), ...TCOOL] },
+    { id: 'turn-full', type: 'turn', name: 'First pirouette', gap: 25, ready: 10, items: [...TWARM, time('Passé balance', 25, true), reps('Up to passé', 5), reps('Half pirouettes', 4), reps('Pirouette', 4), reps('Pirouette', 4), reps('Pirouette', 4), reps('Pirouette, the other way', 4), reps('Chaînés', 4), time('High balance', 20), ...TCOOL] },
+    { id: 'trick-lift', type: 'trick', name: 'Strong, lifted legs', gap: 10, ready: 10, items: [...KWARM, time('Standing balance', 25, true), reps('Front leg lifts', 6, true), reps('Back leg lifts', 8, true), reps('Catch and let go', 4, true), reps('Chest lifts', 8), ...KCOOL] },
+    { id: 'trick-scale', type: 'trick', name: 'Standing split and scale', gap: 12, ready: 10, items: [...KWARM, reps('Back leg lifts', 6, true), time('Standing split', 25, true), time('Standing split', 25, true), time('Scale', 12, true), time('Scale', 12, true), reps('Chest lifts', 8), ...KCOOL] },
+    { id: 'trick-heel', type: 'trick', name: 'Heel stretch', gap: 12, ready: 10, items: [...KWARM, reps('Front leg lifts', 6, true), time('Heel stretch with a strap', 20, true), time('Heel stretch', 12, true), time('Heel stretch', 12, true), reps('Catch and let go', 4, true), ...KCOOL] },
+    { id: 'trick-back', type: 'trick', name: 'Open back and shoulders', gap: 15, ready: 10, items: [time('Warm up: march and swing your arms', 90), time('Cat and cow', 45), time('Low lunge', 40, true), time('Puppy pose', 45), reps('Chest lifts', 8), time('Bridge', 12), time('Bridge', 15), time('Bridge', 15), time('Lunge with foot catch', 25, true), reps('Back leg lifts', 6, true), ...KCOOL] },
+    { id: 'trick-scorpion', type: 'trick', name: 'Scorpion', gap: 15, ready: 10, items: [...KWARM, time('Puppy pose', 45), reps('Chest lifts', 8), time('Bridge', 15), time('Lunge with foot catch', 25, true), reps('Back leg lifts', 6, true), time('Scorpion with a strap', 15, true), time('Scorpion', 10, true), ...KCOOL] },
+    { id: 'trick-needle', type: 'trick', name: 'Needle', gap: 15, ready: 10, items: [...KWARM, time('Puppy pose', 45), time('Bridge', 15), time('Standing split', 25, true), reps('Back leg lifts', 6, true), time('Scorpion', 10, true), time('Needle with a strap', 15, true), time('Needle', 8, true), ...KCOOL] },
+    { id: 'hand-wrists', type: 'hand', name: 'Wrists and shoulders', gap: 12, ready: 10, items: [...WRISTS, time('Fingertip press', 20), time('Pike hold', 25), time('Hollow hold', 20), reps('Plank push', 10), time('Pike hold', 25), time('Hollow hold', 20), ...HCOOL] },
+    { id: 'hand-crow', type: 'hand', name: 'Crow', gap: 25, ready: 10, items: [...WRISTS, time('Pike hold', 25), reps('Crow toe lifts', 6), time('Crow', 10), time('Crow', 10), time('Crow', 10), time('Low wall hold', 15), time('Hollow hold', 25), ...HCOOL] },
+    { id: 'hand-wall', type: 'hand', name: 'Facing the wall', gap: 40, ready: 10, items: [...WRISTS, time('Hollow hold', 25), time('Low wall hold', 20), reps('Wall walks', 2), time('Wall handstand', 15), time('Wall handstand', 15), time('Wall handstand', 15), ...HCOOL] },
+    { id: 'hand-exit', type: 'hand', name: 'Safe exits and kick-ups', gap: 30, ready: 10, items: [...WRISTS, time('Hollow hold', 25), reps('Small cartwheels', 4, true), reps('Cartwheel exit', 4, true), reps('Low kicks', 6), reps('Kick up to the wall', 5), time('Wall handstand', 20), ...HCOOL] },
+    { id: 'hand-free', type: 'hand', name: 'Free balance', gap: 35, ready: 10, items: [...WRISTS, time('Wall handstand', 30), reps('Cartwheel exit', 3, true), reps('Toe pulls', 6), reps('Free handstand tries', 5), reps('Free handstand tries', 5), time('Hollow hold', 30), ...HCOOL] },
     { id: 'yoga-suns', type: 'yoga', name: 'Sun salutations', gap: 5, ready: 5, items: [...SUNS, time('Savasana', 180)] },
     { id: 'yoga-short', type: 'yoga', name: 'Ashtanga, short practice', gap: 10, ready: 5, items: [...SUNS, ...STANDING, ...SEATED_START, ...LAST] },
     { id: 'yoga-half', type: 'yoga', name: 'Ashtanga, half primary', gap: 10, ready: 5, items: [...SUNS, ...STANDING, ...BALANCES, ...SEATED_START, ...SEATED_HALF, NAVASANA, ...BACKBENDS, ...CLOSING, ...LAST] },
@@ -90,6 +116,9 @@
     stretch: ['Soften into it.', 'Breathe into the tight part.', 'No forcing. Just breathing.', 'Longer with every exhale.', 'Relax your jaw.', 'Melt like a cat in the sun.', 'A little further than yesterday.', 'Gentle is good.', 'Your future hips say thanks.'],
     yoga: ['Steady breath.', 'Long inhale, long exhale.', 'Soft face, strong legs.', 'Find your drishti.', 'Breath first, shape second.', 'Exactly where you need to be.', 'A little practice, most days.', 'Root down, grow tall.', 'Let the breath lead.'],
     skate: ['Up, then around.', 'Soft knees!', 'Land like a cat. I would know.', 'Tight in the air!', 'Quiet landings are the prettiest.', 'Eyes up, chin up.', 'Always on your feet. Mostly.', 'That one had air!', 'Fly!', 'Hold it... and smile.'],
+    turn: ['Up first, then around.', 'Eyes on your spot!', 'Tall like a proud cat.', 'Press down to grow up.', 'Soft landing. Lovely.', 'Quiet shoulders.', 'Wobbles are how balance is made.', 'Head last, head first!', 'So graceful. I am taking notes.', 'Hold it... and smile.'],
+    trick: ['Chest up, chin up.', 'Strong and long.', 'Lift it, don\'t swing it.', 'Breathe. Then a little higher.', 'Push against your hands.', 'No pinching, just reaching.', 'Bendy AND strong.', 'I taught you that one, right?', 'Steady standing foot.', 'Gorgeous line!'],
+    hand: ['Push the floor away!', 'Straight arms.', 'Down before you\'re tired.', 'Fingertips are your brakes.', 'Tight like a pencil.', 'The world looks fun from here.', 'Slow up, slower down.', 'Shoulders to your ears.', 'Every second counts here.', 'Strong paws!'],
     walk: ['One foot, then the other.', 'Nice pace!', 'Your heart loves this.', 'Prowling along beautifully.', 'Look at you, going places.'],
     done: ['You did it! I never doubted you.', 'That was all you. Be proud.', "Finished! Tomorrow's you says thank you.", 'Workout complete. Treats all round.', 'You kept a promise to yourself.', 'Another one in the book!', 'You were brilliant today.', 'I would clap, but: paws.'],
     short: ['Short still counts. Well done.', 'Something beats nothing, every time.', 'You showed up. That is the habit.'],
