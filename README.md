@@ -17,6 +17,7 @@ Workout data is stored only on the phone; the app has no server and sends nothin
 - **New tricks**: step-by-step paths for off-ice skating jumps, beginner dance turns, standing flexibility tricks (scale, heel stretch, scorpion, needle) and handstands. Each has short workouts, when to move on, safety notes, and a pop-up explaining every move for your side.
 - **Yoga**: a pose-by-pose guide (sun salutations and Ashtanga included), a tap counter, or a plain clock. A button during practice pops up a drawing of the pose, and the Yoga page has the whole primary series.
 - **Treadmill**: a clock, a hand-typed log, or found in Apple Health data.
+- **How it felt**: rate any workout good, okay or rough, mark what hurt and add a note. Progress, Feeling compares them by week and by workout. Your last note shows under each routine, and a reminder appears for a week after something hurt.
 
 ## Bringing data in
 
@@ -38,6 +39,7 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 - **Estimated one-rep max** is Epley's formula, only for sets of 12 reps or fewer.
 - **Weeks in a row** counts weeks that met your goal. The current week can add to it but not break it.
 - **Steps** from the iPhone and Watch overlap, so each hour uses whichever counted more.
+- **Feeling better or harder** compares the latest 3 ratings of a workout with the 3 before (2 and 2 until there are 6). One odd day is not enough to change it.
 - **Found walks** are at least 10 minutes at 3 km/h or faster.
 - **10 minutes a week per muscle** is where long-term flexibility gains level off in [Ingram et al., Sports Medicine, 2025](https://pubmed.ncbi.nlm.nih.gov/39614059/). Time is counted per leg, judged from the name of each move.
 - **When to move on**, and how many times to do each move, are cautious judgement calls. The handstand steps lean on [this coaching guide](https://getfitcraft.com/guides/how-to-do-a-handstand), and the spotting tips on [Dance Teacher](https://dance-teacher.com/spotting-101/).
@@ -51,7 +53,7 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 ## Files
 
 - `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/export.js` the Health export reader, `app/flex.js` the program builder, `app/cat.js` the cat, `app/poses.js` the pose drawings and cues
-- `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/guide.js` the pose pop-ups, `app/skills.js` the new tricks and their moves, `app/plan.js` the program screens, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
+- `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/guide.js` the pose pop-ups, `app/skills.js` the new tricks and their moves, `app/plan.js` the program screens, `app/feel.js` ratings and the Feeling page, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
 - `dev/serve.ps1` runs it on this PC at http://localhost:8124/app/ (add `?demo=1` for sample data)
 - `dev/tests.html` runs the tests, `dev/cat.html` shows every cat pose, `dev/poses.html` shows every yoga pose, `dev/phones.html` shows four phones side by side, `dev/icon.html` draws the icon
 

@@ -239,6 +239,25 @@ test('sections picked and paths kept when saved, and older data gets marked for 
   eq([W.clean({}).pack, W.clean({ pack: 2 }).pack, W.clean({ pack: 3 }).pack, W.clean({ pack: 99 }).pack], [1, 2, 3, 1]);
 });
 
+test('ratings, sore spots and notes are saved, and damaged ones dropped', () => {
+  const one = (x) => W.clean({ sessions: [{ id: 'a', type: 'yoga', name: 'Flow', start: 1e12, end: 1e12 + 6e5, ...x }] }).sessions[0];
+  const good = one({ feel: 1, hurt: ['knee', 'neck', 'tail'], note: '  Left side\nfelt tight ' });
+  eq([good.feel, good.hurt, good.note], [1, ['neck', 'knee'], 'Left side\nfelt tight']);
+  for (const bad of [{ feel: 9, hurt: 'knee', note: 7 }, { feel: '3', hurt: [], note: ' ' }, { hurt: [null, {}] }, {}]) { const x = one(bad); eq([x.feel, x.hurt, x.note], [undefined, undefined, undefined]); }
+  eq(one({ note: 'x'.repeat(900) }).note.length, 500);
+});
+test('easier or harder compares the latest ratings with the ones before', () => {
+  eq([[], [3, 1, 3], [1, 1, 3, 3], [3, 3, 1, 1], [2, 2, 2, 2], [1, 1, 1, 3, 3, 3], [3, 1, 1, 1, 1, 1, 2], [3, 3, 2, 3]].map(W.feelTrend), [null, null, 'better', 'harder', 'same', 'better', 'same', 'same']);
+});
+test('ratings are grouped by workout and by week, and what hurt is counted', () => {
+  const now = at('2026-12-27T12:00:00');
+  const s = (days, feel, name, hurt, type = 'yoga') => ({ type, name, start: now - days * 864e5, end: now - days * 864e5 + 6e5, ...(feel ? { feel } : {}), ...(hurt ? { hurt } : {}) });
+  const all = [s(1, 3, 'Flow', ['knee']), s(2, 1, 'flow '), s(3, 0, 'Flow'), s(5, 2, 'Flow', null, 'hiit'), s(10, 2, 'Flow', ['knee', 'hip']), s(40, 1, 'Flow', ['knee']), s(80, 3, 'Old', ['neck'])];
+  eq(W.feelGroups(all).map((g) => [g.type, g.feels]), [['yoga', [1, 2, 1, 3]], ['hiit', [2]], ['yoga', [3]]]);
+  eq(W.feelWeeks(all, '2026-12-27', 3).map((w) => [w.week, w.feels]), [['2026-12-07', []], ['2026-12-14', [2]], ['2026-12-21', [1, 2, 3]]]);
+  eq(W.hurts(all, now).map((x) => [x.spot, x.times, x.recent]), [['knee', 3, 2], ['hip', 1, 1]]);
+});
+
 // ---------- the Health export ----------
 const X = window.Export;
 const waiting = [];

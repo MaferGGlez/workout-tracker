@@ -7,6 +7,7 @@
   const MILE = 1.609344;    // kilometres in a mile. Distances are always stored in kilometres.
   const TYPES = ['strength', 'hiit', 'stretch', 'yoga', 'cardio', 'skate', 'turn', 'trick', 'hand'];
   const SKILLS = TYPES.slice(5); // learned step by step
+  const SPOTS = ['neck', 'shoulder', 'elbow', 'wrist', 'upper back', 'lower back', 'hip', 'hamstring', 'knee', 'shin', 'ankle', 'foot'];
   const WALK_MIN = 10;      // minutes of steady walking before the app suggests a session
   const WALK_PACE = 0.05;   // km per minute (3 km/h), slower than this isn't a workout
   const WALK_GAP = 3;       // minutes without distance that end a walk
@@ -104,6 +105,48 @@
       if ((count[week] || 0) < goal) return n;
       n++;
     }
+  }
+
+  // ---------- how workouts felt (3 good, 2 okay, 1 rough) ----------
+  function feelWeeks(sessions, today, n) {
+    const now = weekOf(today);
+    const out = Array.from({ length: n }, (_, i) => ({ week: addDays(now, -7 * (n - 1 - i)), feels: [] }));
+    const by = Object.fromEntries(out.map((w) => [w.week, w]));
+    for (const s of sessions) { const w = s.feel && by[weekOf(dateKey(s.start))]; if (w) w.feels.push(s.feel); }
+    for (const w of out) w.feels.sort();
+    return out;
+  }
+  // Compares the latest ratings (up to 3) with the same number just before them. Oldest first; needs at least 4.
+  function feelTrend(feels) {
+    const k = Math.min(3, Math.floor(feels.length / 2));
+    if (k < 2) return null;
+    const sum = (a) => a.reduce((t, v) => t + v, 0);
+    const change = sum(feels.slice(-k)) - sum(feels.slice(-2 * k, -k));
+    return change >= 2 ? 'better' : change <= -2 ? 'harder' : 'same'; // one odd day is not a trend
+  }
+  // The same workout every time you rated it, latest workout first.
+  function feelGroups(sessions) {
+    const by = new Map();
+    for (const s of [...sessions].sort((a, b) => b.start - a.start)) {
+      if (!s.feel) continue;
+      const key = `${s.type} ${slug(s.name)}`;
+      if (!by.has(key)) by.set(key, { type: s.type, name: s.name, feels: [] });
+      by.get(key).feels.unshift(s.feel);
+    }
+    return [...by.values()].map((g) => ({ ...g, trend: feelTrend(g.feels) }));
+  }
+  // Places that hurt in the last 8 weeks, latest first. recent counts the last 4 weeks.
+  function hurts(sessions, now) {
+    const by = {};
+    for (const s of [...sessions].sort((a, b) => b.start - a.start)) {
+      if (now - s.start > 56 * 864e5) continue;
+      for (const spot of s.hurt || []) {
+        const x = by[spot] || (by[spot] = { spot, times: 0, recent: 0, last: s.start, sessions: [] });
+        x.times++; x.sessions.push(s);
+        if (now - s.start <= 28 * 864e5) x.recent++;
+      }
+    }
+    return Object.values(by).sort((a, b) => b.last - a.last);
   }
 
   // ---------- timed routines (HIIT, stretching, yoga) ----------
@@ -488,6 +531,9 @@
     if (num(s.hrMax, 20, 260)) o.hrMax = s.hrMax;
     if (num(s.kcal, 1, 20000)) o.kcal = s.kcal;
     if (num(s.records, 1, 1000)) o.records = Math.round(s.records);
+    if (num(s.feel, 1, 3)) o.feel = Math.round(s.feel);
+    if (text(s.note, 500)) o.note = text(s.note, 500);
+    if (SPOTS.some((k) => all(s.hurt).includes(k))) o.hurt = SPOTS.filter((k) => s.hurt.includes(k));
     return o;
   }
 
@@ -530,8 +576,8 @@
   }
 
   root.Workout = {
-    MIN, LB, MILE, TYPES, SKILLS, MAIN, dateKey, midnight, addDays, weekOf, parseDate, round, slug, number,
-    oneRep, setsOf, lastSets, bests, broken, volume, progress, weeks, streak,
+    MIN, LB, MILE, TYPES, SKILLS, SPOTS, MAIN, dateKey, midnight, addDays, weekOf, parseDate, round, slug, number,
+    oneRep, setsOf, lastSets, bests, broken, volume, progress, weeks, streak, feelWeeks, feelTrend, feelGroups, hurts,
     buildSteps, totalSecs, player, finished, counted, elapsed, left, tick, tap, did, didTotal, skip, back, pause,
     parseCSV, duration, parseStrong, routinesFrom,
     kindOf, parseHealth, daily, mergeDays, during, findWalks, overlaps, blank, clean, cleanRoutine,

@@ -23,6 +23,9 @@
       if (type === 'strength') s.entries = lift(r, Math.floor(i / plan.length) * 2 + 1);
       if (type === 'cardio') s.km = W.round(2.4 + rnd(), 2);
       s.hr = 95 + Math.round(rnd() * 40); s.hrMax = s.hr + 24; s.kcal = Math.round(min * (4 + rnd() * 3));
+      if (i % 5 !== 3) s.feel = type === 'hiit' ? (back < 30 ? 1 : 2) : type === 'yoga' ? (back < 35 ? 3 : 2) : [3, 3, 2][i % 3];
+      if (type === 'hiit' && back < 30) { s.hurt = ['knee']; s.note = 'Left knee clicked on the jump squats. Step instead of jumping next time.'; }
+      if (type === 'yoga' && back < 20) s.note = 'Chaturanga finally feels lighter!';
       d.sessions.unshift(s);
     }
     for (let i = 0; i < 14; i++) d.days[W.addDays(today, -i)] = { steps: 4200 + Math.round(rnd() * 6500), km: W.round(3 + rnd() * 4, 2), kcal: 240 + Math.round(rnd() * 300) };

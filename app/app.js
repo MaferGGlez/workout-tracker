@@ -27,6 +27,12 @@
       return false;
     }
   };
+  // For typing: saves once you pause, and right away if you leave the app.
+  let soon = null;
+  const flush = () => { if (soon) { clearTimeout(soon); soon = null; App.save(); } };
+  App.saveSoon = () => { clearTimeout(soon); soon = setTimeout(flush, 300); };
+  addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   App.forget = () => { if (!DEMO) localStorage.removeItem(KEY); };
   App.id = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   App.addSession = (s) => { App.data.sessions.push(s); App.data.sessions.sort((a, b) => b.start - a.start); };

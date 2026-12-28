@@ -16,12 +16,16 @@
     closed: two(70, 130, (x) => limb(`M${x - 15} 90Q${x} 104 ${x + 15} 90`, 5.5, CREAM)),
     focus: two([70, 1], [130, -1], ([x, k]) => `<circle cx="${x}" cy="92" r="17" fill="${CREAM}"/><circle cx="${x + 3 * k}" cy="95" r="8.500" fill="${INK}"/><path d="M${x - 22 * k} 70H${x + 22 * k}V94L${x - 22 * k} 80Z" fill="${INK}"/>`),
     stars: two(70, 130, (x) => `<path d="M${x} 72Q${x + 3} 89 ${x + 20} 92Q${x + 3} 95 ${x} 112Q${x - 3} 95 ${x - 20} 92Q${x - 3} 89 ${x} 72Z" fill="${CREAM}"/>`),
+    half: two(70, 130, (x) => `<circle cx="${x}" cy="92" r="17" fill="${CREAM}"/><circle cx="${x}" cy="95" r="10" fill="${INK}"/><path d="M${x - 20} 72H${x + 20}V89H${x - 20}Z" fill="${INK}"/>`),
+    sad: `${two([70, 1], [130, -1], ([x, k]) => `<circle cx="${x}" cy="92" r="17" fill="${CREAM}"/><circle cx="${x + 2 * k}" cy="97" r="9" fill="${INK}"/><path d="M${x - 22 * k} 70H${x + 22 * k}V74L${x - 22 * k} 96Z" fill="${INK}"/>`)}<path d="M52 106C46 115 45 124 52 124C59 124 58 115 52 106Z" fill="#bccff4"/>`,
     wink: `<circle cx="70" cy="92" r="17" fill="${CREAM}"/><circle cx="70" cy="92" r="10" fill="${INK}"/><circle cx="74" cy="88" r="3.400" fill="${CREAM}"/>${limb('M144 82L122 92L144 101', 6, CREAM)}`,
   };
   const SMILE = limb('M89 117Q94.500 123 100 117Q105.500 123 111 117', 3, CREAM);
   const MOUTH = {
     smile: SMILE,
     yay: `<path d="M90 116H110Q109 131 100 131Q91 131 90 116Z" fill="${NOSE}"/>`,
+    flat: limb('M89 120H111', 4, CREAM),
+    frown: limb('M88 126Q100 113 112 126', 4, CREAM),
     calm: limb('M94 118Q100 122 106 118', 3, CREAM),
   };
   const BAND = (c) => (c ? `<path d="M37 64Q100 42 163 64L164.500 78Q100 56 35.500 78Z" fill="${c}"/>` : '');
@@ -43,6 +47,9 @@
   const POSES = {
     face: ['28 2 144 146', (b) => head('open', 'smile', b)],
     happy: ['28 2 144 146', (b) => head('happy', 'yay', b)],
+    content: ['28 2 144 146', (b) => head('happy', 'smile', b)],
+    meh: ['28 2 144 146', (b) => head('half', 'flat', b)],
+    sad: ['28 2 144 146', (b) => head('sad', 'frown', b)],
     wink: ['28 2 144 146', (b) => head('wink', 'smile', b)],
     sit: ['30 4 172 234', (b) => sit('open', 'smile', b)],
     look: ['30 4 172 234', (b) => sit('up', 'smile', b)],

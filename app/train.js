@@ -420,6 +420,7 @@
       h('div', { class: 'hop' }, App.cat(x.records ? 'record' : 'cheer', x.type)),
       h('h1', { class: 'huge' }, ui.line || 'You did it!'),
       App.stats(x),
+      App.feelCard(x, App.saveSoon),
       ui.offer ? btn(ui.offer === 'new' ? 'Save as a routine' : 'Update the routine to match', saveRoutine, 'wide') : null,
       x.hr || x.kcal ? null : btn('Add heart rate and calories', () => App.pastSheet(x.type, x), 'wide'),
       btn('Done', () => App.go('home'), 'main wide')) };

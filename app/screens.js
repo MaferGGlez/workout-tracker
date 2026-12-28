@@ -38,7 +38,7 @@
   }
 
   const routineCard = (r, color) => h('div', { class: `routine ${color || ''}` },
-    h('button', { class: 'start', onclick: () => App.startRoutine(r) }, h('span', { class: 'round' }, icon(color ? r.type : 'play')), h('span', { class: 'stack' }, h('b', {}, r.name), h('small', {}, App.routineInfo(r)))),
+    h('button', { class: 'start', onclick: () => App.startRoutine(r) }, h('span', { class: 'round' }, icon(color ? r.type : 'play')), h('span', { class: 'stack' }, h('b', {}, r.name), h('small', {}, App.routineInfo(r)), App.lastNote(r))),
     color ? null : round('more', `Edit ${r.name}`, () => App.go('edit', { id: r.id }), 'soft'));
 
   // What you did longest ago comes first, so a rotation keeps rotating.
@@ -120,6 +120,7 @@
     return { color: t.color, body: [
       h('header', { class: 'bar loose' }, round('back', 'Back', () => App.go(W.SKILLS.includes(ui.type) ? 'skills' : 'start'))),
       h('div', { class: 'banner' }, h('h1', { class: 'huge' }, t.label), App.cat(t.pose, ui.type)),
+      App.hurtCard(),
       ui.type === 'cardio' ? h('section', { class: 'card' }, h('p', {}, 'Start the clock when you step on, and type the distance when you step off.'), btn('Start the clock', () => App.startClock('cardio', 'Treadmill'), 'main wide'), btn('Log one I already did', () => pastSheet('cardio'), 'wide')) : null,
       ui.type === 'stretch' ? App.planCard() : null,
       W.SKILLS.includes(ui.type) ? App.skillCard(ui.type) : null,
@@ -186,9 +187,10 @@
   };
 
   // ---------- charts ----------
-  const width = () => Math.max(240, Math.min(560, document.documentElement.clientWidth) - 72);
+  const width = App.chartWidth = () => Math.max(240, Math.min(560, document.documentElement.clientWidth) - 72);
 
   // Tap, drag, hover or use the arrow keys to read any value.
+  App.readable = readable;
   function readable(svg, n, x, describe, resting, mark) {
     const out = h('p', { class: 'readout', 'aria-live': 'polite' }, resting);
     let at = n - 1;
@@ -268,9 +270,12 @@
         h('tbody', {}, all.slice(-30).reverse().map((p) => h('tr', {}, h('td', {}, App.when(p.start)), h('td', {}, p.sets.map((x) => App.setText(x, kind)).join(', ')))))));
   }
 
+  App.sessionSheet = sessionSheet;
   function sessionSheet(x) {
+    let changed = false;
     App.openSheet(x.name, h('p', { class: 'muted' }, `${TYPE[x.type].label}. ${App.day(x.start, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${App.time(x.start)}`),
       App.stats(x),
+      App.feelCard(x, () => { App.saveSoon(); if (changed) return; changed = true; App.$('sheet').addEventListener('close', () => { if (App.ui.view === 'progress') App.render(); }, { once: true }); }),
       x.entries ? x.entries.map((e) => h('div', { class: 'stack' }, h('h3', {}, e.ex), h('p', { class: 'nums' }, e.sets.map((y) => App.setText(y, App.kind(e.ex))).join(', ')))) : null,
       btn(x.hr || x.kcal ? 'Correct the details' : 'Add heart rate and calories', () => pastSheet(x.type, x), 'wide'),
       btn('Delete this workout', () => App.openSheet('Delete this workout?', h('p', {}, `“${x.name}”, ${App.when(x.start)}. This can't be undone.`), btn('Delete it', () => { App.data.sessions = App.data.sessions.filter((y) => y !== x); App.data.dismissed.push({ start: x.start, end: x.end }); App.save(); App.closeSheet(); App.render(); }, 'wide danger'), btn('Keep it', () => sessionSheet(x), 'wide')), 'wide danger'));
@@ -292,9 +297,10 @@
       kcal: h('input', { type: 'text', inputmode: 'numeric', value: x && x.kcal ? String(x.kcal) : '' }),
     };
     const message = h('div', { role: 'status' });
+    const rated = {};
     App.openSheet(x ? 'Workout details' : 'Add a past workout', x ? null : App.field('Type', f.type), App.field('Name', f.name), App.field('Day', f.date), App.field('Started at', f.time), App.field('Minutes', f.min),
       type === 'cardio' ? App.field(`Distance (${App.kmUnit()})`, f.km) : null,
-      App.field('Average heart rate', f.hr, 'Optional. From the workout in the Fitness app.'), App.field('Active calories', f.kcal, 'Optional.'), message,
+      App.field('Average heart rate', f.hr, 'Optional. From the workout in the Fitness app.'), App.field('Active calories', f.kcal, 'Optional.'), x ? null : App.feelCard(rated, () => {}), message,
       btn('Save', () => {
         const bad = (t) => message.replaceChildren(h('p', { class: 'note' }, t));
         const start = W.parseDate(`${f.date.value} ${f.time.value}`);
@@ -308,6 +314,7 @@
         if (!(min >= (x ? 0 : 1) && min <= 1440)) return bad('Minutes should be between 1 and 1,440.');
         const moved = !x || f.date.value !== W.dateKey(at) || f.time.value !== hm || min !== Math.round((x.end - x.start) / W.MIN);
         const o = x || { id: App.id(), type, ...(type === 'strength' ? { entries: [] } : {}) };
+        Object.assign(o, rated);
         Object.assign(o, { name: f.name.value.trim() || TYPE[type].label, ...(moved ? { start, end: start + min * W.MIN } : {}) });
         const km = W.number(f.km.value);
         if (type === 'cardio') { if (km > 0) o.km = App.toKm(km); else delete o.km; }
@@ -331,7 +338,7 @@
         const m = App.day(x.start, { month: 'long', year: 'numeric' });
         const head = m !== month ? h('h2', { class: 'title' }, month = m) : null;
         return [head, h('button', { class: 'past', onclick: () => sessionSheet(x) }, h('span', { class: `dot ${TYPE[x.type].color}` }, icon(x.type, 22)),
-          h('span', { class: 'stack grow' }, h('b', {}, x.name), h('small', {}, `${App.when(x.start)}, ${App.mins(x.end - x.start)}${x.km ? `, ${App.showKm(x.km)} ${App.kmUnit()}` : ''}`)), x.records ? h('span', { class: 'pr', 'aria-label': count(x.records, 'record') }, `★ ${x.records}`) : null)];
+          h('span', { class: 'stack grow' }, h('b', {}, x.name), h('small', {}, `${App.when(x.start)}, ${App.mins(x.end - x.start)}${x.km ? `, ${App.showKm(x.km)} ${App.kmUnit()}` : ''}`)), x.records ? h('span', { class: 'pr', 'aria-label': count(x.records, 'record') }, `★ ${x.records}`) : null, x.feel ? App.feelFace(x.feel) : null)];
       }),
       all.length > n ? btn('Show more', () => { ui.more = n + 50; App.render(); }, 'wide') : null,
     ];
@@ -349,8 +356,8 @@
 
   App.views.progress = (ui) => ({ color: 'cream', body: [
     h('h1', { class: 'huge pad' }, 'Progress'),
-    App.seg('Show', [['history', 'History'], ['exercises', 'Exercises']], ui.tab || 'history', (v) => { ui.tab = v; App.render(); }),
-    ui.tab === 'exercises' ? exercisesTab() : historyTab(ui),
+    App.seg('Show', [['history', 'History'], ['exercises', 'Exercises'], ['feel', 'Feeling']], ui.tab || 'history', (v) => { ui.tab = v; App.render(); }),
+    ui.tab === 'exercises' ? exercisesTab() : ui.tab === 'feel' ? App.feelTab(ui) : historyTab(ui),
   ] });
 
   // ---------- settings ----------
