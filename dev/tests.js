@@ -1,6 +1,7 @@
 'use strict';
 const W = window.Workout;
 const L = window.Library;
+const P = window.Poses;
 const results = [];
 function test(name, fn) { try { fn(); results.push([true, name]); } catch (e) { results.push([false, `${name}: ${e.message}`]); } }
 function eq(got, want, what = '') {
@@ -131,6 +132,24 @@ test('starter routines are valid and have no duplicate ids', () => {
   const all = L.starters();
   eq(new Set(all.map((r) => r.id)).size, all.length);
   for (const r of all) if (r.type === 'strength') for (const i of r.items) if (!L.EXERCISES.some((e) => e.name === i.ex)) throw new Error(`${i.ex} isn't in the library`);
+});
+
+test('Warrior II starts on the left, everything else on the right', () => {
+  const sides = (name) => W.buildSteps({ items: [{ name, mode: 'breaths', n: 5, sides: true }], ready: 0 }).filter((s) => s.phase === 'work').map((s) => s.side);
+  eq(sides('Virabhadrasana II'), ['Left side', 'Right side']);
+  eq(sides('Virabhadrasana I'), ['Right side', 'Left side']);
+});
+test('every Ashtanga pose in the starter routines is in the guide', () => {
+  const missing = L.starters().filter((r) => r.type === 'yoga').flatMap((r) => r.items).map((i) => i.name).filter((n) => !P.find(n));
+  eq(missing, []);
+  eq([P.find('downhill skiing'), P.find('Pigeon')], [null, null]);
+});
+test('the guide is complete: every pose has a drawing, and no number in it is broken', () => {
+  eq(P.SECTIONS.flatMap((s) => s[1]).length, P.names.length);
+  for (const n of P.names) if (!P.ART.includes(P.info(n).art)) throw new Error(`${n} has no drawing`);
+  for (const f of Object.values(P.FLOWS)) for (const [art] of f) if (!P.ART.includes(art)) throw new Error(`no drawing ${art}`);
+  for (const a of P.ART) if (/NaN|undefined|Infinity/.test(P.draw(a).outerHTML)) throw new Error(`${a} is broken`);
+  eq(Object.values(P.FLOWS).map((f) => f.length - 1), [9, 17]);
 });
 
 const failed = results.filter((r) => !r[0]).length;

@@ -275,6 +275,15 @@
       p.done ? btn('Save what I did', () => savePlayer(p.pausedAt || Date.now()), 'wide') : null, drop());
   }
 
+  // Pops up the pose. The timer waits while you look, and carries on when you close it.
+  function peekPose(name) {
+    const a = live();
+    const running = a.player.pausedAt == null;
+    if (running) drive(W.pause);
+    App.poseSheet(name);
+    App.$('sheet').addEventListener('close', () => { if (running && live() === a && a.player.pausedAt != null) drive(W.pause); }, { once: true });
+  }
+
   function playerView(a) {
     const p = a.player;
     const step = p.steps[p.i];
@@ -285,9 +294,10 @@
     const rounds = p.steps[p.steps.length - 1].round;
     const total = p.steps.filter((x) => x.phase === 'work').length;
     const nth = p.steps.slice(0, p.i + (work ? 1 : 2)).filter((x) => x.phase === 'work').length;
+    const pose = root.Poses.find(show.name);
     parts = {};
     const label = { ready: 'Get ready for', gap: a.type === 'hiit' ? 'Rest. Next up' : 'Move into', rest: 'Rest between rounds. Next up', work: p.pausedAt != null ? 'Paused' : a.type === 'hiit' ? 'Work' : 'Hold' }[step.phase];
-    const pose = !work ? (step.phase === 'ready' ? 'look' : 'happy') : App.TYPE[a.type].pose;
+    const stance = !work ? (step.phase === 'ready' ? 'look' : 'happy') : App.TYPE[a.type].pose;
     let middle;
     if (work && step.mode === 'reps') {
       middle = h('button', { class: 'tapper', 'aria-label': `Count one. ${p.reps} of ${step.n} done`, onclick: () => { Sound.wake(); Sound.tick(); drive(W.tap); } },
@@ -299,10 +309,10 @@
       if (middle.classList.contains('breathing')) middle.style.setProperty('--breath', `${App.data.breath}s`);
     }
     return { color: work ? App.TYPE[a.type].color : a.type === 'cardio' || a.type === 'hiit' ? 'blue' : 'cream', nav: false, body: h('div', { class: 'player' },
-      h('header', { class: 'bar' }, round('close', 'Finish early', stopPlayer), h('div', { class: 'mid' }, h('span', {}, a.name), h('span', { class: 'nums' }, rounds > 1 ? `Round ${show.round} of ${rounds}` : `${nth} of ${total}`)), h('span', { class: 'round ghost' })),
+      h('header', { class: 'bar' }, round('close', 'Finish early', stopPlayer), h('div', { class: 'mid' }, h('span', {}, a.name), h('span', { class: 'nums' }, rounds > 1 ? `Round ${show.round} of ${rounds}` : `${nth} of ${total}`)), pose ? round('help', `Show me ${show.name}`, () => peekPose(pose)) : h('span', { class: 'round ghost' })),
       h('div', { class: 'now' }, h('p', { class: 'phase' }, work && step.mode === 'reps' ? 'Repeat' : label), h('h1', {}, show.name), sideText(show)),
       middle,
-      h('div', { class: 'coach' }, App.cat(pose, a.type), h('p', {}, a.line)),
+      h('div', { class: 'coach' }, App.cat(stance, a.type), h('p', {}, a.line)),
       h('p', { class: 'then' }, after ? `Then: ${after.name}${after.side ? `, ${after.side.toLowerCase()}` : ''}` : 'This is the last one!'),
       h('div', { class: 'controls' }, round('prev', 'Back', () => drive(W.back)),
         h('button', { class: 'round huge', 'aria-label': p.pausedAt != null ? 'Resume' : 'Pause', onclick: () => drive(W.pause) }, icon(p.pausedAt != null ? 'play' : 'pause', 34)),

@@ -122,6 +122,7 @@
       mine.map((r) => routineCard(r)),
       ui.type === 'strength' ? btn('Start an empty workout', App.startEmpty, 'wide') : null,
       ui.type === 'hiit' ? quickTimer() : null,
+      ui.type === 'yoga' ? btn('Look up a pose', () => App.seriesSheet(), 'wide') : null,
       ui.type === 'yoga' ? freeYoga() : null,
       ui.type === 'cardio' ? null : btn('New routine', () => App.go('edit', { type: ui.type }), 'wide'),
     ] };

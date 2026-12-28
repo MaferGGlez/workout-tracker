@@ -106,13 +106,16 @@
   }
 
   // ---------- timed routines (HIIT, stretching, yoga) ----------
+  // Practice starts on the right, except Warrior II, which follows on from the left side of Warrior I.
+  const leftFirst = (name) => /^virabhadrasana (ii|b|2)$/i.test(name.trim());
+
   // Turns a routine into a flat list of steps. phase: ready, work, gap (between moves), rest (between rounds).
   function buildSteps(routine, breath = 5) {
     const work = [];
     const rounds = Math.max(1, routine.rounds || 1);
     for (let r = 1; r <= rounds; r++) {
       for (const it of routine.items) {
-        for (const side of it.sides ? ['Right side', 'Left side'] : ['']) {
+        for (const side of it.sides ? (leftFirst(it.name) ? ['Left side', 'Right side'] : ['Right side', 'Left side']) : ['']) {
           work.push({
             phase: 'work', name: it.name, side, round: r, mode: it.mode, n: it.n,
             secs: it.mode === 'reps' ? 0 : it.mode === 'breaths' ? it.n * breath : it.n,

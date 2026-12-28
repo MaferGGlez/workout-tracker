@@ -250,6 +250,20 @@ dialog::backdrop { background: rgba(21, 18, 15, 0.55); }
 .toast { max-width: calc(100% - 32px); background: var(--ink); color: var(--white); border-radius: 28px; padding: 13px 22px; font-weight: 650; display: flex; align-items: center; gap: 14px; animation: drop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .toast .cat { height: 92px; width: auto; flex: none; background: var(--yellow); border-radius: 20px; padding: 8px 8px 0; }
 
+/* pose guide */
+.rim { fill: none; stroke: var(--bg); }
+.posebox, .flow, .poses { --bg: var(--green); }
+.posebox { background: var(--bg); border-radius: 28px; padding: 16px; }
+.pose { display: block; width: 100%; height: 100%; }
+.posebox .pose { height: min(300px, 38dvh); }
+.flow, .poses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+.flow li, .poses button { background: var(--bg); border: 0; border-radius: 20px; padding: 8px 6px 10px; display: grid; gap: 2px; align-content: start; text-align: center; line-height: 1.2; min-width: 0; }
+.poses { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.flow .pose { height: 84px; }
+.poses .pose { height: 104px; }
+.flow b, .poses span { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.flow small { color: var(--ink); font-size: 13px; }
+
 /* the cat moves */
 .blink { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 5s infinite; }
 .tail { transform-box: fill-box; transform-origin: 20% 95%; animation: tail 3.2s ease-in-out infinite; }

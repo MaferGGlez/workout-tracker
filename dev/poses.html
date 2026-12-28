@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pose sheet</title>
+<link rel="stylesheet" href="../app/style.css">
+<style>body{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font:11px system-ui;padding:4px;--bg:#b6c47f;background:#b6c47f}div{text-align:center}.pose{height:190px;width:100%;display:block}</style>
+<body>
+<script src="../app/poses.js"></script>
+<script>for (const id of Poses.ART) { const d = document.createElement('div'); d.append(Poses.draw(id), id); document.body.append(d); }</script>

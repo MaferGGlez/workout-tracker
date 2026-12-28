@@ -13,7 +13,7 @@ Workout data is stored only on the phone; the app has no server and sends nothin
 
 - **Strength**: routines, last time's numbers beside each set, a rest timer, records and a chart for each exercise. Bodyweight exercises count reps, holds count seconds.
 - **HIIT and flexibility**: interval timer with your own moves, both sides, rounds and rests. There's also a quick timer.
-- **Yoga**: a pose-by-pose guide (sun salutations and Ashtanga included), a tap counter, or a plain clock.
+- **Yoga**: a pose-by-pose guide (sun salutations and Ashtanga included), a tap counter, or a plain clock. A button during practice pops up a drawing of the pose, and the Yoga page has the whole primary series.
 - **Treadmill**: a clock, a hand-typed log, or found in Apple Health data.
 
 ## Bringing data in
@@ -43,10 +43,10 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 
 ## Files
 
-- `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/cat.js` the cat
-- `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
+- `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/cat.js` the cat, `app/poses.js` the pose drawings and cues
+- `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/guide.js` the pose pop-ups, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
 - `dev/serve.ps1` runs it on this PC at http://localhost:8124/app/ (add `?demo=1` for sample data)
-- `dev/tests.html` runs the tests, `dev/cat.html` shows every cat pose, `dev/phones.html` shows four phones side by side, `dev/icon.html` draws the icon
+- `dev/tests.html` runs the tests, `dev/cat.html` shows every cat pose, `dev/poses.html` shows every yoga pose, `dev/phones.html` shows four phones side by side, `dev/icon.html` draws the icon
 
 To run it on the PC:
 
