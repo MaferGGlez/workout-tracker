@@ -51,10 +51,10 @@
 
   function activityCard() {
     const d = App.data;
-    if (!d.lastImport) return h('section', { class: 'card blue' }, h('h2', {}, 'Got your Apple Watch?'), h('p', {}, 'Bring in heart rate, calories, steps and treadmill time from Apple Health.'), btn('Set it up', App.setupSheet, 'main'));
+    if (!d.lastImport) return h('section', { class: 'card blue' }, h('h2', {}, 'Got your Apple Watch?'), h('p', {}, 'Bring in heart rate, calories, steps and treadmill time from Apple Health.'), btn('Bring it in', App.healthSheet, 'main'));
     const days = Array.from({ length: 7 }, (_, i) => W.addDays(today(), i - 6));
     const now = d.days[today()];
-    return h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, 'Steps'), btn('Import', App.importSheet, 'soft')),
+    return h('section', { class: 'card' }, h('div', { class: 'row' }, h('h2', {}, 'Steps'), btn('Update', App.healthSheet, 'soft')),
       h('p', {}, h('b', { class: 'figure' }, now ? App.big(now.steps) : '–'), ` today${now && now.kcal ? `, ${App.big(now.kcal)} active calories` : ''}`),
       columns(days.map((k) => ({ value: d.days[k] ? d.days[k].steps : 0, tick: App.day(W.midnight(k), { weekday: 'short' }).slice(0, 2), text: `${App.day(W.midnight(k), { weekday: 'long' })}: ${d.days[k] ? count(d.days[k].steps, 'step') : 'no data'}` })), 'Steps, last 7 days'),
       h('p', { class: 'muted' }, `Last import: ${App.when(d.lastImport).toLowerCase()}, ${App.time(d.lastImport)}`));
@@ -272,40 +272,51 @@
     App.openSheet(x.name, h('p', { class: 'muted' }, `${TYPE[x.type].label}. ${App.day(x.start, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${App.time(x.start)}`),
       App.stats(x),
       x.entries ? x.entries.map((e) => h('div', { class: 'stack' }, h('h3', {}, e.ex), h('p', { class: 'nums' }, e.sets.map((y) => App.setText(y, App.kind(e.ex))).join(', ')))) : null,
-      btn('Correct the time', () => pastSheet(x.type, x), 'wide'),
-      btn('Delete this workout', () => App.openSheet('Delete this workout?', h('p', {}, `“${x.name}”, ${App.when(x.start)}. This can't be undone.`), btn('Delete it', () => { App.data.sessions = App.data.sessions.filter((y) => y !== x); App.save(); App.closeSheet(); App.render(); }, 'wide danger'), btn('Keep it', () => sessionSheet(x), 'wide')), 'wide danger'));
+      btn(x.hr || x.kcal ? 'Correct the details' : 'Add heart rate and calories', () => pastSheet(x.type, x), 'wide'),
+      btn('Delete this workout', () => App.openSheet('Delete this workout?', h('p', {}, `“${x.name}”, ${App.when(x.start)}. This can't be undone.`), btn('Delete it', () => { App.data.sessions = App.data.sessions.filter((y) => y !== x); App.data.dismissed.push({ start: x.start, end: x.end }); App.save(); App.closeSheet(); App.render(); }, 'wide danger'), btn('Keep it', () => sessionSheet(x), 'wide')), 'wide danger'));
   }
 
   // Adds a workout you forgot to log, or corrects one.
-  function pastSheet(type, x) {
+  const pastSheet = App.pastSheet = (type, x) => {
     const pad = (n) => String(n).padStart(2, '0');
     const at = new Date(x ? x.start : Date.now() - 36e5);
+    const hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
     const f = {
       type: App.select(W.TYPES.map((t) => [t, TYPE[t].label]), type, (v) => pastSheet(v)),
       name: h('input', { type: 'text', maxlength: 80, value: x ? x.name : TYPE[type].label }),
       date: h('input', { type: 'date', max: today(), value: W.dateKey(at) }),
-      time: h('input', { type: 'time', value: `${pad(at.getHours())}:${pad(at.getMinutes())}` }),
+      time: h('input', { type: 'time', value: hm }),
       min: h('input', { type: 'text', inputmode: 'numeric', value: x ? String(Math.round((x.end - x.start) / W.MIN)) : '30' }),
       km: h('input', { type: 'text', inputmode: 'decimal', value: x && x.km ? String(App.showKm(x.km)) : '' }),
+      hr: h('input', { type: 'text', inputmode: 'numeric', value: x && x.hr ? String(x.hr) : '' }),
+      kcal: h('input', { type: 'text', inputmode: 'numeric', value: x && x.kcal ? String(x.kcal) : '' }),
     };
     const message = h('div', { role: 'status' });
-    App.openSheet(x ? 'Correct the time' : 'Add a past workout', x ? null : App.field('Type', f.type), App.field('Name', f.name), App.field('Day', f.date), App.field('Started at', f.time), App.field('Minutes', f.min),
-      type === 'cardio' ? App.field(`Distance (${App.kmUnit()})`, f.km) : null, message,
+    App.openSheet(x ? 'Workout details' : 'Add a past workout', x ? null : App.field('Type', f.type), App.field('Name', f.name), App.field('Day', f.date), App.field('Started at', f.time), App.field('Minutes', f.min),
+      type === 'cardio' ? App.field(`Distance (${App.kmUnit()})`, f.km) : null,
+      App.field('Average heart rate', f.hr, 'Optional. From the workout in the Fitness app.'), App.field('Active calories', f.kcal, 'Optional.'), message,
       btn('Save', () => {
         const bad = (t) => message.replaceChildren(h('p', { class: 'note' }, t));
         const start = W.parseDate(`${f.date.value} ${f.time.value}`);
         const min = W.number(f.min.value);
         if (!Number.isFinite(start)) return bad('Fill in the day and the time.');
+        const hr = Math.round(W.number(f.hr.value) || 0);
+        const kcal = Math.round(W.number(f.kcal.value.replace(/[.,](?=\d{3}\b)/g, '')) || 0);
+        if (f.hr.value.trim() && !(hr >= 30 && hr <= 230)) return bad('Heart rate should be between 30 and 230.');
+        if (f.kcal.value.trim() && !(kcal >= 1 && kcal <= 10000)) return bad('Calories should be between 1 and 10,000.');
         if (start > Date.now()) return bad("That's in the future. Bold, but no.");
-        if (!(min >= 1 && min <= 1440)) return bad('Minutes should be between 1 and 1,440.');
+        if (!(min >= (x ? 0 : 1) && min <= 1440)) return bad('Minutes should be between 1 and 1,440.');
+        const moved = !x || f.date.value !== W.dateKey(at) || f.time.value !== hm || min !== Math.round((x.end - x.start) / W.MIN);
         const o = x || { id: App.id(), type, ...(type === 'strength' ? { entries: [] } : {}) };
-        Object.assign(o, { name: f.name.value.trim() || TYPE[type].label, start, end: start + min * W.MIN });
+        Object.assign(o, { name: f.name.value.trim() || TYPE[type].label, ...(moved ? { start, end: start + min * W.MIN } : {}) });
         const km = W.number(f.km.value);
         if (type === 'cardio') { if (km > 0) o.km = App.toKm(km); else delete o.km; }
+        if (hr !== (o.hr || 0)) { delete o.hrMax; if (hr) o.hr = hr; else delete o.hr; }
+        if (kcal) o.kcal = kcal; else delete o.kcal;
         if (x) App.data.sessions.sort((a, b) => b.start - a.start); else App.addSession(o);
-        App.save(); App.closeSheet(); App.go('progress'); App.toast(x ? 'Corrected.' : 'Logged. It counts!', x ? null : 'happy');
+        App.save(); App.closeSheet(); if (App.ui.view === 'done') App.render(); else App.go('progress'); App.toast(x ? 'Saved.' : 'Logged. It counts!', x ? null : 'happy');
       }, 'main wide'));
-  }
+  };
 
   function historyTab(ui) {
     const all = App.data.sessions;
@@ -360,7 +371,7 @@
           { mix: 'Needs the iPhone off silent mode.', loud: 'May pause your music.', off: 'Timers only show on screen.' }[d.sound]),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.voice, onchange: (e) => { d.voice = e.target.checked; App.save(); App.Sound.speak('Next, downward dog'); } }), 'Say the next move out loud'),
         h('p', { class: 'muted' }, "Keep the app open during a workout. It stops the screen from sleeping, but iPhones don't let it beep while locked.")),
-      h('section', { class: 'card' }, h('h2', {}, 'Bring things in'), btn('Import from Apple Health', App.importSheet, 'wide'), btn('Set up the Health shortcut', App.setupSheet, 'wide'), btn('Import from Strong', App.strongSheet, 'wide'), btn('Add routines from a file', () => pickRoutines.click(), 'wide'), pickRoutines),
+      h('section', { class: 'card' }, h('h2', {}, 'Bring things in'), btn('Import from Apple Health', App.healthSheet, 'wide'), btn('Import from Strong', App.strongSheet, 'wide'), btn('Add routines from a file', () => pickRoutines.click(), 'wide'), pickRoutines),
       h('section', { class: 'card' }, h('h2', {}, 'Your data'), h('p', { class: 'muted' }, 'Everything stays on this phone. Save a backup now and then, because deleting the app deletes your workouts.'),
         btn('Save a backup', App.backup, 'wide'), btn('Restore a backup', () => pick.click(), 'wide'), pick, btn('Erase everything', App.eraseSheet, 'wide danger')),
     ] };

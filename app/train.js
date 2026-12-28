@@ -419,6 +419,7 @@
       h('h1', { class: 'huge' }, ui.line || 'You did it!'),
       App.stats(x),
       ui.offer ? btn(ui.offer === 'new' ? 'Save as a routine' : 'Update the routine to match', saveRoutine, 'wide') : null,
+      x.hr || x.kcal ? null : btn('Add heart rate and calories', () => App.pastSheet(x.type, x), 'wide'),
       btn('Done', () => App.go('home'), 'main wide')) };
   };
 
@@ -430,7 +431,7 @@
     return h('div', { class: 'tiles' },
       tile(App.mins(x.end - x.start), 'time'),
       x.records ? tile(`★ ${x.records}`, x.records === 1 ? 'record' : 'records') : null,
-      x.entries ? tile(String(x.entries.reduce((t, e) => t + e.sets.length, 0)), 'sets') : null,
+      x.entries && x.entries.length ? tile(String(x.entries.reduce((t, e) => t + e.sets.length, 0)), 'sets') : null,
       reps ? tile(App.big(reps), 'reps') : null,
       kg ? tile(App.big(App.showKg(kg)), `${App.kgUnit()} lifted`) : null,
       x.count ? tile(String(x.count), x.type === 'yoga' ? 'counted' : x.type === 'skate' ? 'jumps and turns' : 'moves') : null,

@@ -438,7 +438,7 @@
   // ---------- saved data ----------
   const blank = () => ({
     v: 1, units: 'metric', goal: 3, breath: 5, rest: 90, sound: 'mix', voice: false, cat: 'Michi',
-    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', plan: null, pack: 2,
+    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', plan: null, pack: 2, skip: [],
   });
 
   const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
@@ -515,6 +515,7 @@
     }
     const span = (w) => num(w.start, 1, 1e14) && num(w.end, w.start, w.start + 864e5);
     o.walks = list(raw.walks).filter((w) => span(w) && num(w.km, 0, 1000));
+    o.skip = all(raw.skip).map((x) => text(x)).filter(Boolean).slice(0, 100); // kinds of Health workout left out last time
     o.dismissed = list(raw.dismissed).filter(span).map((w) => ({ start: w.start, end: w.end })).slice(-200);
     const a = raw.active;
     if (a && ['strength', 'player', 'counter', 'clock'].includes(a.kind) && TYPES.includes(a.type) && num(a.start, 1, 1e14)) {

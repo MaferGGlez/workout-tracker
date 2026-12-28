@@ -9,10 +9,80 @@
   const persist = () => { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); };
 
   // ---------- Apple Health ----------
+  const WHY = {
+    cut: "This file isn't complete. Export it again, and wait for it to finish saving.",
+    empty: "There's no Health export inside this zip. Pick the one Health made, usually called export.zip.",
+    old: 'This iPhone needs one more step: in Files, tap the zip to open it, then pick export.xml from the new folder.',
+    other: "That doesn't look like a Health export. Pick the export.zip that Health made.",
+  };
+  App.healthSheet = () => {
+    const message = h('div', { role: 'status' });
+    const pick = h('input', { type: 'file', accept: '.zip,.xml,application/zip,application/xml,text/xml', hidden: true, onchange: async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      const bar = h('progress', { max: 1, value: 0, 'aria-label': 'Reading your export' });
+      message.replaceChildren(note(h('b', {}, 'Reading your export…'), bar, 'Years of data can take a minute or two. Keep the app open.'));
+      choose.disabled = true;
+      try {
+        const got = await root.Export.read(file, App.data.sessions, (part) => { bar.value = part; return message.isConnected; });
+        if (got && message.isConnected) review(got);
+      } catch (err) { message.replaceChildren(note(WHY[err.message] || "The file couldn't be read. Nothing was changed. Try exporting it again.")); } finally { choose.disabled = false; }
+    } });
+    const choose = btn('Choose the export', () => pick.click(), 'main wide');
+    App.openSheet('Bring in Apple Health',
+      h('p', {}, 'Brings in your past workouts, and adds heart rate and calories to the ones you logged here.'),
+      h('ol', { class: 'steps' },
+        h('li', {}, 'In the Health app, tap your picture at the top.'),
+        h('li', {}, 'Scroll down and tap ', h('b', {}, 'Export All Health Data'), '. It takes a few minutes.'),
+        h('li', {}, 'Tap ', h('b', {}, 'Save to Files'), ', then choose it here.')),
+      choose, pick, message,
+      h('p', { class: 'muted' }, 'Do it again whenever you like. It only adds what is new. The file is read on this phone and goes nowhere else.'),
+      btn('Use the shortcut instead', App.importSheet, 'link'));
+  };
+
+  function review(got) {
+    const d = App.data;
+    const { add, extra } = root.Export.compare(got, d.sessions, d.dismissed);
+    const groups = {};
+    for (const w of add) (groups[w.name] || (groups[w.name] = [])).push(w);
+    const names = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length);
+    const boxes = names.map((n) => [n, h('input', { type: 'checkbox', checked: !d.skip.includes(n) })]);
+    const first = add.length ? Math.min(...add.map((w) => w.start)) : 0;
+    const message = h('div', { role: 'status' });
+    App.openSheet(add.length ? `Found ${count(add.length, 'new workout')}` : 'No new workouts',
+      add.length ? h('p', {}, `They go back to ${App.day(first, { month: 'long', year: 'numeric' })}. Untick anything you don't want.`) : h('p', {}, 'Every workout in this export is already here.'),
+      boxes.map(([n, box]) => h('label', { class: 'check' }, box, h('span', { class: 'stack' }, h('b', {}, n), h('small', {}, count(groups[n].length, 'workout'))))),
+      extra.size ? h('p', {}, `It also has Watch numbers for ${count(extra.size, 'workout')} you already logged.`) : null,
+      got.ended ? null : h('p', { class: 'note' }, 'The file stops partway through, so some things may be missing.'),
+      message,
+      btn('Bring it in', () => {
+        const old = JSON.stringify(d);
+        const chosen = boxes.filter(([, box]) => box.checked).flatMap(([n]) => groups[n]);
+        d.skip = [...d.skip.filter((n) => !groups[n]), ...boxes.filter(([, box]) => !box.checked).map(([n]) => n)];
+        for (const [x, found] of extra) root.Export.fill(x, found);
+        d.sessions.push(...chosen.map(({ src, ...w }) => w));
+        d.sessions.sort((a, b) => b.start - a.start);
+        d.days = W.mergeDays(d.days, got.days);
+        // Walks nobody recorded, from the last two weeks. Unticked ones are already known, so they aren't asked about again.
+        const busy = d.active ? [{ start: d.active.start, end: Date.now() }] : [];
+        const fresh = W.findWalks(got.near.filter((x) => x.start > Date.now() - 14 * 864e5), [...d.sessions, ...add, ...busy], d.dismissed);
+        const waiting = d.walks.filter((w) => ![...d.sessions, ...add, ...fresh].some((x) => W.overlaps(x, w)));
+        d.walks = [...waiting, ...fresh].sort((a, b) => b.start - a.start).slice(0, 20);
+        d.lastImport = Date.now();
+        if (!App.save()) { App.data = W.clean(JSON.parse(old)); App.save(); message.replaceChildren(note("There isn't enough storage on this phone, so nothing was changed.")); return; }
+        persist();
+        App.closeSheet();
+        if (chosen.length) App.go('progress'); else App.render();
+        App.toast(chosen.length ? `${count(chosen.length, 'workout')} moved in. Look at you!` : 'All up to date.', 'happy');
+      }, 'main wide'));
+  }
+
+  // ---------- the shortcut ----------
   App.importSheet = () => {
     const message = h('div', { role: 'status' });
     const box = h('textarea', { 'aria-label': 'Exported text', placeholder: 'Paste the exported text here' });
-    App.openSheet('Bring in Apple Health',
+    App.openSheet('Use the shortcut',
       h('div', { class: 'stack' }, h('h3', {}, '1. Copy your numbers'), h('p', { class: 'muted' }, 'Runs your shortcut. Come back here when it finishes.')),
       h('a', { class: 'btn wide', href: `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}` }, 'Run Workout Export'),
       h('div', { class: 'stack' }, h('h3', {}, '2. Bring them in'), h('p', { class: 'muted' }, 'If your iPhone shows a Paste bubble, tap it.')),

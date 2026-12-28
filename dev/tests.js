@@ -212,6 +212,89 @@ test('skating: one tap a set, drills explained, and feet swap with the direction
   for (const [k, d] of Object.entries(S.DRILLS)) if (!P.ART.includes(d[0]) || d[2].some((x) => /[{}]/.test(S.words(x, 'left')))) throw new Error(k);
 });
 
-const failed = results.filter((r) => !r[0]).length;
-document.getElementById('summary').textContent = failed ? `${failed} of ${results.length} failed` : `All ${results.length} passed`;
-for (const [ok, name] of results) { const li = document.createElement('li'); li.textContent = name; if (!ok) li.className = 'fail'; document.getElementById('results').append(li); }
+// ---------- the Health export ----------
+const X = window.Export;
+const waiting = [];
+const later = (name, fn) => waiting.push(fn().then(() => results.push([true, name]), (e) => results.push([false, `${name}: ${e.message}`])));
+const stamp = (text) => { // a local time, the way Health writes it
+  const d = new Date(at(text)); const o = -d.getTimezoneOffset(); const p = (n) => String(Math.floor(n)).padStart(2, '0');
+  return `${text.replace('T', ' ')} ${o < 0 ? '-' : '+'}${p(Math.abs(o) / 60)}${p(Math.abs(o) % 60)}`;
+};
+const rec = (type, src, a, b, value, unit) => ` <Record type="HKQuantityTypeIdentifier${type}" sourceName="${src}" sourceVersion="11.1" device="&lt;&lt;HKDevice: 0x1>, name:Watch>" unit="${unit}" creationDate="${stamp(b)}" startDate="${stamp(a)}" endDate="${stamp(b)}" value="${value}"/>`;
+const work = (type, src, a, b, more = '') => ` <Workout workoutActivityType="HKWorkoutActivityType${type}" duration="30" durationUnit="min" sourceName="${src}" creationDate="${stamp(b)}" startDate="${stamp(a)}" endDate="${stamp(b)}">\n${more}\n </Workout>`;
+const stat = (type, rest) => `  <WorkoutStatistics type="HKQuantityTypeIdentifier${type}" startDate="x" startDate="y" ${rest}/>`;
+const xml = (...rows) => `<?xml version="1.0"?>\n<!DOCTYPE HealthData [\n<!ELEMENT Workout ((MetadataEntry)*)>\n]>\n<HealthData locale="es_MX">\n${rows.join('\n')}\n</HealthData>\n`;
+const DAY = xml(
+  rec('HeartRate', 'Watch', '2026-12-20T09:10:00', '2026-12-20T09:10:00', 120, 'count/min'),
+  rec('HeartRate', 'Watch', '2026-12-20T09:20:00', '2026-12-20T09:20:00', 140, 'count/min'),
+  rec('HeartRate', 'Watch', '2026-12-21T18:05:00', '2026-12-21T18:05:00', 100, 'count/min'),
+  rec('StepCount', 'Watch', '2026-12-20T09:00:00', '2026-12-20T09:10:00', 900, 'count'),
+  rec('StepCount', 'iPhone', '2026-12-20T09:00:00', '2026-12-20T09:10:00', 1000, 'count'),
+  rec('ActiveEnergyBurned', 'Watch', '2026-12-21T18:00:00', '2026-12-21T18:10:00', 418.4, 'kJ'),
+  rec('BodyMass', 'Scale', '2026-12-20T09:00:00', '2026-12-20T09:00:00', 60, 'kg'),
+  work('Walking', 'Watch', '2026-12-20T09:00:00', '2026-12-20T09:30:00', [
+    '  <MetadataEntry key="HKIndoorWorkout" value="1"/>', '  <WorkoutActivity uuid="1" startDate="a">', stat('ActiveEnergyBurned', 'sum="1" unit="kcal"'), '  </WorkoutActivity>',
+    stat('ActiveEnergyBurned', 'sum="150.4" unit="Cal"'), stat('DistanceWalkingRunning', 'sum="1.5" unit="mi"')].join('\n')),
+  work('FunctionalStrengthTraining', 'Watch', '2026-12-19T10:00:00', '2026-12-19T11:00:00', stat('HeartRate', 'average="110.6" minimum="80" maximum="151" unit="count/min"')),
+  work('TraditionalStrengthTraining', 'Strong', '2026-12-19T10:01:00', '2026-12-19T10:58:00'),
+  work('SocialDance', 'Watch', '2026-12-18T10:00:00', '2026-12-18T11:00:00').replace(/ endDate="/, ' startDate="'),
+  work('Yoga', 'Watch', '2026-12-17T10:00:00', '2026-12-17T10:00:20'),
+);
+// A zip as Health makes it: the export, plus other files that must be left alone.
+async function zip(files, wide) {
+  const parts = []; const dir = []; let at0 = 0;
+  const bytes = (n, set) => { const v = new DataView(new ArrayBuffer(n)); set(v); return new Uint8Array(v.buffer); };
+  for (const [name, text] of files) {
+    const n = new TextEncoder().encode(name); const raw = new TextEncoder().encode(text);
+    const body = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    parts.push(bytes(30, (v) => { v.setUint32(0, 0x04034b50, true); v.setUint16(8, 8, true); v.setUint16(26, n.length, true); v.setUint16(28, 5, true); }), n, new Uint8Array(5), body);
+    dir.push(bytes(46, (v) => { v.setUint32(0, 0x02014b50, true); v.setUint16(10, 8, true); v.setUint32(20, wide ? 0xffffffff : body.length, true); v.setUint32(24, wide ? 0xffffffff : raw.length, true); v.setUint16(28, n.length, true); v.setUint16(30, wide ? 28 : 0, true); v.setUint32(42, wide ? 0xffffffff : at0, true); }), n);
+    if (wide) dir.push(bytes(28, (v) => { v.setUint16(0, 1, true); v.setUint16(2, 24, true); [raw.length, body.length, at0].forEach((x, i) => v.setBigUint64(4 + i * 8, BigInt(x), true)); }));
+    at0 += 35 + n.length + body.length;
+  }
+  const size = dir.reduce((t, d) => t + d.length, 0);
+  if (wide) dir.push(bytes(56, (v) => { v.setUint32(0, 0x06064b50, true); v.setBigUint64(40, BigInt(size), true); v.setBigUint64(48, BigInt(at0), true); }), bytes(20, (v) => { v.setUint32(0, 0x07064b50, true); v.setBigUint64(8, BigInt(at0 + size), true); }));
+  dir.push(bytes(22, (v) => { v.setUint32(0, 0x06054b50, true); v.setUint32(12, wide ? 0xffffffff : size, true); v.setUint32(16, wide ? 0xffffffff : at0, true); }));
+  return new File([...parts, ...dir], 'export.zip');
+}
+const NOW = at('2026-12-27T12:00:00');
+const FILES = [['apple_health_export/export_cda.xml', '<x>'.repeat(9000)], ['apple_health_export/exportación.xml', DAY], ['apple_health_export/workout-routes/a.gpx', 'g']];
+later('Health export: workouts, days and heart rate, from a zip, a huge zip or plain xml', async () => {
+  for (const file of [await zip(FILES), await zip(FILES, true), new File([DAY], 'export.xml')]) {
+    const got = await X.read(file, [], () => true, NOW);
+    eq(got.workouts.map(({ src, ...w }) => w), [
+      { id: `h${at('2026-12-18T10:00:00')}`, type: 'cardio', name: 'Social dance', start: at('2026-12-18T10:00:00'), end: at('2026-12-18T11:00:00') },
+      { id: `h${at('2026-12-19T10:00:00')}`, type: 'strength', name: 'Functional strength', start: at('2026-12-19T10:00:00'), end: at('2026-12-19T11:00:00'), entries: [], hr: 111, hrMax: 151 },
+      { id: `h${at('2026-12-20T09:00:00')}`, type: 'cardio', name: 'Treadmill', start: at('2026-12-20T09:00:00'), end: at('2026-12-20T09:30:00'), hr: 130, hrMax: 140, kcal: 150, km: 2.41 },
+    ]);
+    eq(got.days, { '2026-12-20': { steps: 1000, km: 0, kcal: 0 }, '2026-12-21': { steps: 0, km: 0, kcal: 100 } });
+    eq(got.ended, true);
+  }
+});
+later('Health export: fills in what you logged, adds the rest once, and respects deletions', async () => {
+  const lift = { id: 'a', type: 'strength', name: 'Leg day', start: at('2026-12-19T10:03:00'), end: at('2026-12-19T10:55:00'), entries: [] };
+  const flow = { id: 'b', type: 'yoga', name: 'Sun salutations', start: at('2026-12-21T18:00:00'), end: at('2026-12-21T18:20:00') };
+  const typed = { ...flow, id: 'c', hr: 99, kcal: 77 };
+  const got = await X.read(new File([DAY], 'x'), [lift, flow], () => true, NOW);
+  const c = X.compare(got, [lift, flow], []);
+  eq(c.add.map((w) => w.name), ['Social dance', 'Treadmill']);
+  for (const [x, f] of c.extra) X.fill(x, f);
+  eq([lift.name, lift.hr, lift.hrMax, flow.hr, flow.kcal], ['Leg day', 111, 151, 100, 100]);
+  eq([X.fill(typed, { hr: 100, hrMax: 120, kcal: 5 }), typed.hr, typed.hrMax, typed.kcal], [false, 99, undefined, 77]);
+  const again = X.compare(got, [lift, flow, ...c.add], []);
+  eq([again.add.length, again.extra.size], [0, 0]);
+  eq(X.compare(got, [lift, flow], [{ start: c.add[1].start, end: c.add[1].end }]).add.length, 1);
+  for (const w of c.add) if (!W.clean({ sessions: [w] }).sessions.length) throw new Error('would not survive saving');
+});
+later('Health export: wrong, cut and cancelled files are refused', async () => {
+  const why = async (f) => { try { await X.read(f, [], () => true, NOW); return 'fine'; } catch (e) { return e.message; } };
+  const good = await zip(FILES);
+  eq([await why(new File(['hello'], 'a')), await why(new File([''], 'a')), await why(await zip([['a.txt', 'x']])), await why(good.slice(0, good.size - 60))], ['other', 'other', 'empty', 'cut']);
+  eq((await X.read(new File([DAY.replace('</HealthData>', '')], 'x'), [], () => true, NOW)).ended, false);
+});
+
+Promise.all(waiting).then(() => {
+  const failed = results.filter((r) => !r[0]).length;
+  document.getElementById('summary').textContent = failed ? `${failed} of ${results.length} failed` : `All ${results.length} passed`;
+  for (const [ok, name] of results) { const li = document.createElement('li'); li.textContent = name; if (!ok) li.className = 'fail'; document.getElementById('results').append(li); }
+});

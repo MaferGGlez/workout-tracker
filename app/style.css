@@ -304,3 +304,5 @@ dialog::backdrop { background: rgba(21, 18, 15, 0.55); }
 /* skating */
 .posebox.ice { --bg: var(--ice); }
 .posebox.mirror .pose { transform: scaleX(-1); }
+
+progress { width: 100%; height: 12px; accent-color: var(--ink); }

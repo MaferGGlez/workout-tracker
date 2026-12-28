@@ -20,7 +20,8 @@ Workout data is stored only on the phone; the app has no server and sends nothin
 
 ## Bringing data in
 
-- **Apple Health**: Settings, Set up the Health shortcut. Do it once, then Import after a workout.
+- **Apple Health**: Settings, Import from Apple Health, then pick the `export.zip` the Health app makes. It adds past workouts and fills in heart rate and calories on ones already logged. Importing again only adds what is new. Heart rate and calories can also be typed on any workout.
+- **Health shortcut** (optional): for people who want to copy numbers without a full export. It can be slow, because it goes through every reading one at a time.
 - **Strong**: export the .csv from Strong's settings, then Settings, Import from Strong. Doing it twice adds nothing twice.
 - **Routines from a file**: Settings, Add routines from a file. It only adds, or updates routines it added before. The file is `{ "workoutRoutines": 1, "routines": [...] }`. Keep personal ones in `private/`, which Git ignores.
 
@@ -48,7 +49,7 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 
 ## Files
 
-- `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/flex.js` the program builder, `app/cat.js` the cat, `app/poses.js` the pose drawings and cues
+- `app/core.js` the logic, `app/library.js` exercises, yoga sequences and everything the cat says, `app/export.js` the Health export reader, `app/flex.js` the program builder, `app/cat.js` the cat, `app/poses.js` the pose drawings and cues
 - `app/app.js` shared pieces, `app/train.js` screens during a workout, `app/guide.js` the pose pop-ups, `app/skate.js` skating drills, `app/plan.js` the program screens, `app/health.js` imports and backups, `app/screens.js` the other screens, `app/demo.js` sample data
 - `dev/serve.ps1` runs it on this PC at http://localhost:8124/app/ (add `?demo=1` for sample data)
 - `dev/tests.html` runs the tests, `dev/cat.html` shows every cat pose, `dev/poses.html` shows every yoga pose, `dev/phones.html` shows four phones side by side, `dev/icon.html` draws the icon
