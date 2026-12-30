@@ -11,7 +11,7 @@ Workout data is stored only on the phone; the app has no server and sends nothin
 
 ## What it does
 
-- **Strength**: routines, last time's numbers beside each set, a rest timer, records and a chart for each exercise. Bodyweight exercises count reps, holds count seconds.
+- **Strength**: routines, last time's numbers beside each set, a rest timer, records and a chart for each exercise. Bodyweight exercises count reps, holds count seconds. Lunges, dead bugs and the like log right and left; any exercise can be switched.
 - **HIIT and flexibility**: interval timer with your own moves, both sides, rounds and rests. There's also a quick timer.
 - **Flexibility program**: pick goals and days, and it plans the week towards about 10 minutes per muscle, counting your own routines too.
 - **New tricks**: step-by-step paths for off-ice skating jumps, beginner dance turns, standing flexibility tricks (scale, heel stretch, scorpion, needle) and handstands. Each has short workouts, when to move on, safety notes, and a pop-up explaining every move for your side.
@@ -36,6 +36,7 @@ If the phone names a type in a way the app doesn't know, the app asks once what 
 ## The numbers
 
 - **Records** need an earlier session to beat, so the first time is never a record.
+- **Sets with two sides** count the weaker side for records and charts, and both sides for reps and weight lifted. They are only compared with other two-sided sets.
 - **Estimated one-rep max** is Epley's formula, only for sets of 12 reps or fewer.
 - **Weeks in a row** counts weeks that met your goal. The current week can add to it but not break it.
 - **Steps** from the iPhone and Watch overlap, so each hour uses whichever counted more.

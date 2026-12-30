@@ -97,13 +97,19 @@
   let parts = {}; // the bits of the screen that change every moment
 
   const kindOf = (e) => App.kind(e.ex);
-  function before(entry) { return [...App.data.sessions.flatMap((x) => W.setsOf(x, entry.ex)), ...live().entries.filter((e) => e.ex === entry.ex).flatMap((e) => e.sets).filter((x) => x.done)]; }
+  function before(entry) { return W.alike([...App.data.sessions.flatMap((x) => W.setsOf(x, entry.ex)), ...live().entries.filter((e) => e.ex === entry.ex).flatMap((e) => e.sets).filter((x) => x.done)], App.eachSide(entry.ex)); }
 
   // Grey numbers in an empty box: what you did last time, or in the set above.
   function hint(entry, i) {
     const old = W.lastSets(App.data.sessions, entry.ex);
     const above = i > 0 && entry.sets[i - 1].done ? entry.sets[i - 1] : null;
     return old[i] || above || old[old.length - 1] || {};
+  }
+
+  // The grey numbers for right and left. Once you type one side, the other suggests the same.
+  function greys(set, guess, main) {
+    const old = W.split(guess) ? [guess.right, guess.left] : [guess[main] || 0, guess[main] || 0];
+    return [set.left != null ? set.left : old[0], set.right != null ? set.right : old[1]];
   }
 
   function toggleSet(entry, i, inputs) {
@@ -115,10 +121,14 @@
     const guess = hint(entry, i);
     const filled = { ...set };
     if (filled.kg == null && guess.kg) filled.kg = guess.kg;
-    if (!filled[main] && guess[main]) filled[main] = guess[main];
+    if (App.eachSide(entry.ex)) {
+      const [right, left] = greys(set, guess, main);
+      const got = W.sided(set.right != null ? set.right : right, set.left != null ? set.left : left);
+      if (got.main) Object.assign(filled, { right: got.right, left: got.left, [main]: got.main });
+    } else if (!filled[main] && guess[main]) filled[main] = guess[main];
     if (!filled[main]) { inputs[1].focus(); App.toast(kind === 'time' ? 'Type the seconds first.' : 'Type your reps first.'); return; }
-    const known = W.lastSets(App.data.sessions, entry.ex).length > 0; // nothing to beat the first time
-    const records = known ? W.broken(filled, before(entry), kind) : [];
+    const known = W.alike(W.lastSets(App.data.sessions, entry.ex), App.eachSide(entry.ex)).length > 0; // nothing to beat the first time
+    const records = known && !(W.split(filled) && !(filled.right && filled.left)) ? W.broken(filled, before(entry), kind) : [];
     Object.assign(set, filled, { done: true });
     if (records.length) set.pr = true;
     if (App.data.rest) a.rest = { end: Date.now() + App.data.rest * 1000, total: App.data.rest, line: L.say('rest') };
@@ -134,21 +144,38 @@
     const main = kind === 'time' ? 'secs' : 'reps';
     const guess = hint(entry, i);
     const last = W.lastSets(App.data.sessions, entry.ex)[i];
+    const each = App.eachSide(entry.ex);
     const box = (key, label, value, place, read) => h('input', {
       type: 'text', inputmode: key === 'kg' ? 'decimal' : 'numeric', autocomplete: 'off', enterkeyhint: 'done', 'aria-label': `Set ${i + 1}, ${label}`, value, placeholder: place,
       onfocus: (e) => e.target.select(),
       onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); },
-      oninput: (e) => { const v = read(W.number(e.target.value)); if (v > 0 || (key === 'kg' && e.target.value.trim() === '0')) set[key] = v; else delete set[key]; delete set.pr; App.save(); },
+      oninput: (e) => { const v = read(W.number(e.target.value)); if (v > 0 || (key !== main && e.target.value.trim() === '0')) set[key] = v; else delete set[key]; delete set.pr; if (each) resplit(); App.save(); },
     });
     const inputs = [
       box('kg', App.kgUnit(), set.kg != null ? String(App.showKg(set.kg)) : '', guess.kg ? String(App.showKg(guess.kg)) : kind === 'weight' ? '0' : '+0', App.toKg),
-      box(main, kind === 'time' ? 'seconds' : 'reps', set[main] ? String(set[main]) : '', guess[main] ? String(guess[main]) : '0', Math.round),
+      ...(each ? ['right', 'left'].map((k, j) => box(k, `${k} side, ${kind === 'time' ? 'seconds' : 'reps'}`, set[k] != null ? String(set[k]) : '', String(greys(set, guess, main)[j]), Math.round))
+        : [box(main, kind === 'time' ? 'seconds' : 'reps', set[main] ? String(set[main]) : '', guess[main] ? String(guess[main]) : '0', Math.round)]),
     ];
-    return h('div', { class: `set${set.done ? ' ticked' : ''}`, role: 'group', 'aria-label': `Set ${i + 1}` },
+    function resplit() {
+      if (set.done) { set.right = set.right || 0; set.left = set.left || 0; set[main] = W.sided(set.right, set.left).main; if (!set[main]) delete set[main]; }
+      greys(set, guess, main).forEach((v, j) => { inputs[j + 1].placeholder = String(v); });
+    }
+    return h('div', { class: `set${each ? ' each' : ''}${set.done ? ' ticked' : ''}`, role: 'group', 'aria-label': `Set ${i + 1}` },
       h('span', { class: 'n' }, set.pr ? h('b', { class: 'pr', title: 'Record' }, '★') : String(i + 1)),
       h('span', { class: 'last' }, last ? App.setText(last, kind) : '–'),
       inputs,
       h('button', { class: 'tick', 'aria-label': `Set ${i + 1} done`, 'aria-pressed': String(!!set.done), onclick: () => toggleSet(entry, i, inputs) }, icon('check')));
+  }
+
+  // Remembered for this exercise from now on. Ticked sets keep their numbers.
+  function sideSwitch(entry) {
+    const each = !App.eachSide(entry.ex);
+    const main = kindOf(entry) === 'time' ? 'secs' : 'reps';
+    App.data.sides[W.slug(entry.ex)] = each;
+    for (const x of live().entries.filter((e) => W.slug(e.ex) === W.slug(entry.ex)).flatMap((e) => e.sets)) {
+      delete x.pr;
+      if (each) { if (x[main]) x.right = x.left = x[main]; } else { delete x.right; delete x.left; }
+    }
   }
 
   function exerciseMenu(entry) {
@@ -157,6 +184,7 @@
     const change = (f) => () => { f(); App.save(); App.closeSheet(); App.render(); };
     const swap = (to) => change(() => { a.entries.splice(at, 1); a.entries.splice(to, 0, entry); });
     App.openSheet(entry.ex,
+      btn(App.eachSide(entry.ex) ? 'Count both sides together' : 'Count right and left', change(() => sideSwitch(entry)), 'wide'),
       at > 0 ? btn('Move up', swap(at - 1), 'wide') : null,
       at < a.entries.length - 1 ? btn('Move down', swap(at + 1), 'wide') : null,
       entry.sets.length > 1 ? btn('Remove the last set', change(() => entry.sets.pop()), 'wide') : null,
@@ -195,7 +223,7 @@
     }
     const save = () => {
       const x = base(a, Date.now());
-      x.entries = a.entries.map((e) => ({ ex: e.ex, sets: e.sets.filter((t) => t.done).map(({ kg, reps, secs }) => ({ ...(kg ? { kg } : {}), ...(reps ? { reps } : {}), ...(secs ? { secs } : {}) })) })).filter((e) => e.sets.length);
+      x.entries = a.entries.map((e) => ({ ex: e.ex, sets: e.sets.filter((t) => t.done).map(({ kg, reps, secs, right, left }) => ({ ...(kg ? { kg } : {}), ...(right != null && left != null ? { right, left } : {}), ...(reps ? { reps } : {}), ...(secs ? { secs } : {}) })) })).filter((e) => e.sets.length);
       const pr = ticked.filter((t) => t.pr).length;
       if (pr) x.records = pr;
       const shape = JSON.stringify(a.entries.map((e) => [e.ex, e.sets.length]));
@@ -215,7 +243,7 @@
       const kind = kindOf(e);
       return h('section', { class: 'card' },
         h('div', { class: 'row' }, h('h2', {}, e.ex), round('more', `Options for ${e.ex}`, () => exerciseMenu(e), 'soft')),
-        h('div', { class: 'set head', 'aria-hidden': 'true' }, h('span', { class: 'n' }, 'Set'), h('span', {}, 'Last time'), h('span', {}, kind === 'weight' ? App.kgUnit() : `+${App.kgUnit()}`), h('span', {}, kind === 'time' ? 'Secs' : 'Reps'), h('span')),
+        h('div', { class: `set head${App.eachSide(e.ex) ? ' each' : ''}`, 'aria-hidden': 'true' }, h('span', { class: 'n' }, 'Set'), h('span', {}, 'Last time'), h('span', {}, kind === 'weight' ? App.kgUnit() : `+${App.kgUnit()}`), App.eachSide(e.ex) ? [h('span', {}, 'Right'), h('span', {}, 'Left')] : h('span', {}, kind === 'time' ? 'Secs' : 'Reps'), h('span')),
         e.sets.map((_, i) => setRow(e, i)),
         btn('Add a set', () => { e.sets.push(blankSet()); App.save(); App.render(); }, 'soft wide'));
     };
@@ -237,14 +265,15 @@
   // ---------- timed routines ----------
   // On one-legged moves, say which leg to stand on, so "right side" can't be misread.
   const sideName = (x) => (x.side && root.Skills.stands(live().type, x.name) ? `Stand on your ${/left/i.test(x.side) ? 'left' : 'right'} leg` : x.side);
-  const sideText = (x) => (x.side ? h('p', { class: 'side' }, sideName(x)) : null);
+  const times = (x) => (x.mode === 'reps' ? App.count(x.n, 'time') : '');
+  const sideText = (x, soon) => { const t = [sideName(x), soon && times(x)].filter(Boolean).join(', '); return t ? h('p', { class: 'side' }, t) : null; };
   function announce(p) {
     const step = p.steps[p.i];
     if (!step) return;
     const a = live();
     if (step.phase === 'work') { a.line = L.say(App.TYPE[a.type].say); Sound.go(); } else { a.line = L.say('rest'); if (p.i) Sound.rest(); }
     const upcoming = step.phase === 'work' ? step : p.steps[p.i + 1];
-    if (upcoming) Sound.speak(`${step.phase === 'work' ? '' : 'Next, '}${upcoming.name}${upcoming.side ? `, ${sideName(upcoming)}` : ''}`);
+    if (upcoming) Sound.speak(`${step.phase === 'work' ? '' : 'Next, '}${upcoming.name}${upcoming.side ? `, ${sideName(upcoming)}` : ''}${upcoming.mode === 'reps' ? `, ${times(upcoming)}` : ''}`);
   }
 
   // Runs any change to the player, then redraws if the step changed.
@@ -302,7 +331,7 @@
     const label = { ready: 'Get ready for', gap: a.type === 'hiit' ? 'Rest. Next up' : 'Move into', rest: 'Rest between rounds. Next up', work: p.pausedAt != null ? 'Paused' : a.type === 'hiit' ? 'Work' : 'Hold' }[step.phase];
     const stance = !work ? (step.phase === 'ready' ? 'look' : 'happy') : App.TYPE[a.type].pose;
     let middle;
-    if (work && step.mode === 'reps' && W.SKILLS.includes(a.type)) {
+    if (work && step.mode === 'reps' && a.type !== 'yoga') {
       middle = h('button', { class: 'tapper', 'aria-label': `Done with all ${step.n}`, onclick: () => { Sound.wake(); Sound.tick(); drive(W.did); } },
         h('b', {}, String(step.n)), h('span', {}, step.n === 1 ? 'time' : 'times'), h('small', {}, 'Tap when you finish'));
     } else if (work && step.mode === 'reps') {
@@ -316,7 +345,7 @@
     }
     return { color: work ? App.TYPE[a.type].color : a.type === 'cardio' || a.type === 'hiit' ? 'blue' : 'cream', nav: false, body: h('div', { class: 'player' },
       h('header', { class: 'bar' }, round('close', 'Finish early', stopPlayer), h('div', { class: 'mid' }, h('span', {}, a.name), h('span', { class: 'nums' }, rounds > 1 ? `Round ${show.round} of ${rounds}` : `${nth} of ${total}`)), pose ? round('help', `Show me ${show.name}`, () => peekPose(pose, show.side)) : h('span', { class: 'round ghost' })),
-      h('div', { class: 'now' }, h('p', { class: 'phase' }, work && step.mode === 'reps' ? 'Repeat' : label), h('h1', {}, show.name), sideText(show)),
+      h('div', { class: 'now' }, h('p', { class: 'phase' }, work && step.mode === 'reps' ? 'Repeat' : label), h('h1', {}, show.name), sideText(show, !work)),
       middle,
       h('div', { class: 'coach' }, App.cat(stance, a.type), h('p', {}, a.line)),
       h('p', { class: 'then' }, after ? `Then: ${after.name}${after.side ? `, ${after.side.toLowerCase()}` : ''}` : 'This is the last one!'),
@@ -430,7 +459,7 @@
   App.stats = (x) => {
     const tile = (value, label) => h('div', { class: 'tile' }, h('b', {}, value), h('span', {}, label));
     const kg = W.volume(x);
-    const reps = (x.entries || []).reduce((t, e) => t + e.sets.reduce((r, y) => r + (y.reps || 0), 0), 0);
+    const reps = (x.entries || []).reduce((t, e) => t + e.sets.reduce((r, y) => r + (y.reps ? W.whole(y) : 0), 0), 0);
     return h('div', { class: 'tiles' },
       tile(App.mins(x.end - x.start), 'time'),
       x.records ? tile(`★ ${x.records}`, x.records === 1 ? 'record' : 'records') : null,

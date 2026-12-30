@@ -71,7 +71,15 @@
     return Object.keys(now).filter((k) => old[k] > 0 && now[k] > old[k] + 0.01);
   }
 
-  const volume = (session) => (session.entries || []).reduce((t, e) => t + e.sets.reduce((v, s) => v + (s.kg || 0) * (s.reps || 0), 0), 0);
+  // A set done one side at a time has right and left. Its reps (or secs) are the weaker side, so a record means both sides did it.
+  const split = (s) => s.right != null && s.left != null;
+  const whole = (s) => (split(s) ? s.right + s.left : s.reps || 0);
+  const sided = (right, left) => ({ right, left, main: right && left ? Math.min(right, left) : right || left });
+  // Sets counted the same way, so "20 in total" is never compared with "10 each side". A set where one side sat out is not compared.
+  const alike = (sets, each) => sets.filter((s) => (each ? s.right > 0 && s.left > 0 : !split(s)));
+  const EACH = /\b(lunges?|split squats?|step[ -]?ups?|dead ?bugs?|bird ?dogs?|side planks?|clam ?shells?|fire hydrants?|donkey kicks?|pistol squats?|cossack squats?|curtsy|copenhagen|single|one[ -]arm(ed)?|one[ -]leg(ged)?|(cable|glute) kickbacks?)\b/i;
+  const eachSide = (name, chosen = {}) => { const k = slug(name); return Object.prototype.hasOwnProperty.call(chosen, k) ? chosen[k] : EACH.test(k); };
+  const volume = (session) => (session.entries || []).reduce((t, e) => t + e.sets.reduce((v, s) => v + (s.kg || 0) * whole(s), 0), 0);
 
   // One point per session, oldest first.
   function progress(sessions, ex, kind) {
@@ -176,6 +184,15 @@
       steps.push(w);
     });
     return steps.filter((s) => s.phase === 'work' || s.secs > 0);
+  }
+
+  // "Leg kicks, 10 times" was once a timer. Now it is a move you count.
+  function countMoves(r) {
+    if (r.type !== 'stretch') return r;
+    return { ...r, items: r.items.map((it) => {
+      const m = it.mode === 'time' && /^(.+?),? (\d{1,3}) (times|reps)$/i.exec(it.name);
+      return m && +m[2] > 0 ? { ...it, name: m[1], mode: 'reps', n: +m[2] } : it;
+    }) };
   }
 
   // A guess for counted moves (30 seconds a rep suits a sun salutation).
@@ -482,7 +499,7 @@
   // ---------- saved data ----------
   const blank = () => ({
     v: 1, units: 'metric', goal: 3, breath: 5, rest: 90, sound: 'mix', voice: false, cat: 'Michi',
-    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', turn: 'right', split: 'right', plan: null, pack: 3, skip: [],
+    routines: [], sessions: [], exercises: [], days: {}, labels: {}, walks: [], dismissed: [], active: null, lastImport: null, spin: 'left', turn: 'right', split: 'right', plan: null, pack: 4, skip: [], sides: {},
   });
 
   const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
@@ -495,6 +512,7 @@
     if (num(s.kg, 0.01, 2000)) o.kg = s.kg;
     if (num(s.reps, 1, 10000)) o.reps = Math.round(s.reps);
     if (num(s.secs, 1, 86400)) o.secs = Math.round(s.secs);
+    if (num(s.right, 0, 86400) && num(s.left, 0, 86400) && s.right + s.left >= 1) { o.right = Math.round(s.right); o.left = Math.round(s.left); }
     return o;
   }
   function cleanRoutine(r) {
@@ -548,7 +566,7 @@
     if (raw.turn === 'left') o.turn = 'left';
     if (raw.split === 'left') o.split = 'left';
     o.plan = cleanPlan(raw.plan);
-    o.pack = num(raw.pack, 1, 3) ? Math.round(raw.pack) : 1; // which starter routines this phone already has
+    o.pack = num(raw.pack, 1, 4) ? Math.round(raw.pack) : 1; // which starter routines this phone already has
     if (text(raw.cat, 20)) o.cat = text(raw.cat, 20);
     if (num(raw.goal, 1, 14)) o.goal = Math.round(raw.goal);
     if (num(raw.breath, 2, 15)) o.breath = raw.breath;
@@ -558,6 +576,7 @@
     const seen = new Set();
     o.sessions = list(raw.sessions).map(cleanSession).filter((s) => s && !seen.has(s.id) && seen.add(s.id)).sort((a, b) => b.start - a.start);
     o.exercises = list(raw.exercises).filter((e) => text(e.name) && MAIN[e.kind]).map((e) => ({ name: text(e.name), kind: e.kind }));
+    for (const [k, v] of Object.entries(raw.sides || {})) if (text(k) && typeof v === 'boolean') o.sides[text(k)] = v; // exercises you chose to count per side, or not
     for (const [k, v] of Object.entries(raw.labels || {})) if (WORDS[v]) o.labels[text(k)] = v;
     for (const [k, d] of Object.entries(raw.days || {})) {
       if (/^\d{4}-\d\d-\d\d$/.test(k) && d) o.days[k] = { steps: num(d.steps, 0, 1e6) ? d.steps : 0, km: num(d.km, 0, 1000) ? d.km : 0, kcal: num(d.kcal, 0, 50000) ? d.kcal : 0 };
@@ -577,8 +596,8 @@
 
   root.Workout = {
     MIN, LB, MILE, TYPES, SKILLS, SPOTS, MAIN, dateKey, midnight, addDays, weekOf, parseDate, round, slug, number,
-    oneRep, setsOf, lastSets, bests, broken, volume, progress, weeks, streak, feelWeeks, feelTrend, feelGroups, hurts,
-    buildSteps, totalSecs, player, finished, counted, elapsed, left, tick, tap, did, didTotal, skip, back, pause,
+    oneRep, setsOf, lastSets, bests, broken, volume, split, whole, sided, alike, eachSide, progress, weeks, streak, feelWeeks, feelTrend, feelGroups, hurts,
+    buildSteps, countMoves, totalSecs, player, finished, counted, elapsed, left, tick, tap, did, didTotal, skip, back, pause,
     parseCSV, duration, parseStrong, routinesFrom,
     kindOf, parseHealth, daily, mergeDays, during, findWalks, overlaps, blank, clean, cleanRoutine,
   };

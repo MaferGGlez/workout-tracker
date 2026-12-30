@@ -127,7 +127,7 @@ test('saved data round trip, and damaged data', () => {
   d.sessions = [{ ...lift('2026-12-01', [{ kg: 40, reps: 8 }]), hr: 120 }];
   d.routines = L.starters();
   eq(W.clean(JSON.parse(JSON.stringify(d))), d);
-  eq(W.clean({ pack: 3, sessions: [null, { type: 'x' }, { type: 'yoga', start: 5, end: 1 }], routines: [{ type: 'yoga', name: 'x' }], days: { '../x': {} }, active: { kind: 'player', type: 'yoga', start: 5 } }), W.blank());
+  eq(W.clean({ pack: 4, sessions: [null, { type: 'x' }, { type: 'yoga', start: 5, end: 1 }], routines: [{ type: 'yoga', name: 'x' }], days: { '../x': {} }, active: { kind: 'player', type: 'yoga', start: 5 } }), W.blank());
 });
 test('starter routines are valid and have no duplicate ids', () => {
   const all = L.starters();
@@ -236,7 +236,7 @@ test('every step of every path has a routine, and every move in it is explained'
 });
 test('sections picked and paths kept when saved, and older data gets marked for new routines', () => {
   eq([W.clean({ turn: 'left', split: 'left' }).turn, W.clean({ split: 'left' }).split, W.clean({ turn: 'up' }).turn], ['left', 'left', 'right']);
-  eq([W.clean({}).pack, W.clean({ pack: 2 }).pack, W.clean({ pack: 3 }).pack, W.clean({ pack: 99 }).pack], [1, 2, 3, 1]);
+  eq([W.clean({}).pack, W.clean({ pack: 2 }).pack, W.clean({ pack: 3 }).pack, W.clean({ pack: 4 }).pack, W.clean({ pack: 99 }).pack], [1, 2, 3, 4, 1]);
 });
 
 test('ratings, sore spots and notes are saved, and damaged ones dropped', () => {
@@ -256,6 +256,32 @@ test('ratings are grouped by workout and by week, and what hurt is counted', () 
   eq(W.feelGroups(all).map((g) => [g.type, g.feels]), [['yoga', [1, 2, 1, 3]], ['hiit', [2]], ['yoga', [3]]]);
   eq(W.feelWeeks(all, '2026-12-27', 3).map((w) => [w.week, w.feels]), [['2026-12-07', []], ['2026-12-14', [2]], ['2026-12-21', [1, 2, 3]]]);
   eq(W.hurts(all, now).map((x) => [x.spot, x.times, x.recent]), [['knee', 3, 2], ['hip', 1, 1]]);
+});
+
+test('sets counted per side: saved, totalled, and only compared with their own kind', () => {
+  const day = (set) => W.clean({ sessions: [{ id: 'a', type: 'strength', name: 'x', start: 1e12, end: 1e12 + 6e5, entries: [{ ex: 'Lunge', sets: [set] }] }] }).sessions[0];
+  const s = day({ kg: 10, reps: 8, right: 9, left: 8 });
+  eq(s.entries[0].sets, [{ kg: 10, reps: 8, right: 9, left: 8 }]);
+  eq([W.volume(s), W.volume(day({ kg: 10, reps: 8 }))], [170, 80]);
+  eq([day({ reps: 8, right: 8 }).entries[0].sets, day({ reps: 8, right: 0, left: 0 }).entries[0].sets, day({ reps: 8, right: 8, left: 0 }).entries[0].sets], [[{ reps: 8 }], [{ reps: 8 }], [{ reps: 8, right: 8, left: 0 }]]);
+  eq([W.sided(9, 8).main, W.sided(9, 0).main, W.sided(0, 0).main], [8, 9, 0]);
+  const old = [{ reps: 20 }, { reps: 9, right: 10, left: 9 }];
+  eq([W.broken({ reps: 10, right: 10, left: 10 }, W.alike(old, true), 'body'), W.broken({ reps: 10 }, W.alike(old, false), 'body')], [['reps'], []]);
+  eq(W.alike([{ reps: 15, right: 15, left: 0 }, { reps: 9, right: 9, left: 9 }], true).length, 1);
+});
+test('exercises done one side at a time are recognised, and your choice wins', () => {
+  for (const n of ['Dead Bug', 'Reverse Lunge', 'Lunge (Barbell)', 'Bulgarian Split Squat', 'Step Up', 'Step-up', 'Side Plank', 'Cable Kickback', 'Single Leg Bridge']) eq(W.eachSide(n), true, n);
+  for (const n of ['Squat (Barbell)', 'Plank', 'Push Up', 'Row (Dumbbell)', 'Deadlift (Barbell)', 'Triceps Kickback', 'Leg Curl']) eq(W.eachSide(n), false, n);
+  eq([W.eachSide('Dead Bug', { 'dead bug': false }), W.eachSide('Row (Dumbbell)', { 'row (dumbbell)': true }), W.eachSide('constructor', {})], [false, true, false]);
+  eq(W.clean({ sides: { 'dead bug': false, x: 'yes' } }).sides, { 'dead bug': false });
+});
+test('stretches with a count in the name become counted moves, and nothing else changes', () => {
+  const t = (name, extra) => ({ name, mode: 'time', n: 20, sides: false, ...extra });
+  const r = W.countMoves({ type: 'stretch', items: [t('Wall walk to bridge, 3 times'), t('Leg kicks, 10 times', { side: 'left' }), t('Bridge, bend and straighten 3 times'), t('Wide squat, 3 holds of 10'), t('Seal stretch, second time'), t('Pigeon')] });
+  eq(r.items.map((i) => [i.name, i.mode, i.n, i.side]), [['Wall walk to bridge', 'reps', 3, undefined], ['Leg kicks', 'reps', 10, 'left'], ['Bridge, bend and straighten', 'reps', 3, undefined], ['Wide squat, 3 holds of 10', 'time', 20, undefined], ['Seal stretch, second time', 'time', 20, undefined], ['Pigeon', 'time', 20, undefined]]);
+  eq(W.countMoves(r), r);
+  const hiit = { type: 'hiit', items: [t('Burpees, 10 times')] };
+  eq(W.countMoves(hiit), hiit);
 });
 
 // ---------- the Health export ----------

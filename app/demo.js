@@ -11,7 +11,7 @@
     const lift = (r, i) => r.items.map((it) => {
       const kind = root.Library.EXERCISES.find((e) => e.name === it.ex).kind;
       const base = 10 + (it.ex.length % 5) * 7.5 + Math.floor(i / 2) * 2.5;
-      return { ex: it.ex, sets: Array.from({ length: it.sets }, (_, k) => (kind === 'weight' ? { kg: base, reps: 10 - k } : kind === 'time' ? { secs: 30 + i * 3 } : { reps: 8 + Math.floor(i / 2) + (2 - k) })) };
+      return { ex: it.ex, sets: Array.from({ length: it.sets }, (_, k) => (kind === 'weight' ? { kg: base, reps: 10 - k } : kind === 'time' ? { secs: 30 + i * 3 } : W.eachSide(it.ex) ? { reps: 7 + Math.floor(i / 2), right: 8 + Math.floor(i / 2), left: 7 + Math.floor(i / 2) } : { reps: 8 + Math.floor(i / 2) + (2 - k) })) };
     });
     d.plan = root.Flex.build({ goals: ['front'], days: [0, 2, 4], mins: 20 }, W.midnight(W.addDays(W.dateKey(Date.now()), -20)));
     const plan = [['strength', 'lift-a', 18, 52], ['yoga', 'yoga-short', 7, 48], ['strength', 'lift-home', 18, 35], ['stretch', 'flex-split', 21, 22], ['cardio', '', 17, 34], ['hiit', 'hiit-tabata', 7, 12], ['strength', 'lift-b', 18, 50]];

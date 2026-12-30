@@ -146,6 +146,7 @@
       const it = i == null ? { name: '', mode: type === 'yoga' ? 'breaths' : 'time', n: type === 'yoga' ? 5 : type === 'hiit' ? 40 : 45 } : { ...r.items[i] };
       const label = h('input', { type: 'text', value: it.name || '', maxlength: 80, placeholder: type === 'yoga' ? 'Trikonasana' : type === 'hiit' ? 'Jump squats' : { skate: 'Waltz jump', turn: 'Pirouette', trick: 'Heel stretch', hand: 'Crow' }[type] || 'Pigeon' });
       const holder = h('div', {});
+      const each = h('input', { type: 'checkbox', checked: lift && App.eachSide(it.ex) });
       const steps = () => holder.replaceChildren(lift ? App.stepper('Sets', it.sets, { min: 1, max: 12 }, (v) => { it.sets = v; })
         : it.mode === 'time' ? App.stepper('Hold for', it.n, { min: 5, max: 1800, step: 5, show: App.clock }, (v) => { it.n = v; })
           : App.stepper(it.mode === 'reps' ? 'Times' : 'Breaths', it.n, { min: 1, max: 108 }, (v) => { it.n = v; }));
@@ -153,15 +154,16 @@
       const sides = App.select([['', 'No sides'], ['both', 'Right, then left'], ['right', 'Right only'], ['left', 'Left only']], it.sides ? 'both' : it.side || '', (v) => { it.sides = v === 'both'; if (v === 'right' || v === 'left') it.side = v; else delete it.side; });
       const keep = () => {
         if (!lift) { it.name = label.value.trim(); if (!it.name) { label.focus(); return; } }
+        if (lift && each.checked !== App.eachSide(it.ex)) { App.data.sides[W.slug(it.ex)] = each.checked; App.save(); }
         if (i == null) r.items.push(it); else r.items[i] = it;
         App.closeSheet(); App.render();
       };
       App.openSheet(lift ? it.ex : i == null ? 'Add a move' : 'Edit this move', lift ? null : App.field('Name', label),
-        lift ? null : App.field('Count it in', App.select([['time', 'Seconds'], ['breaths', 'Breaths'], ['reps', W.SKILLS.includes(type) ? 'Times' : 'Taps, one per rep']], it.mode, (v) => { it.mode = v; it.n = v === 'time' ? 45 : 5; steps(); })),
-        holder, lift ? null : App.field('Sides', sides),
+        lift ? null : App.field('Count it in', App.select([['time', 'Seconds'], ['breaths', 'Breaths'], ['reps', type === 'yoga' ? 'Taps, one per rep' : 'Times, then tap when done']], it.mode, (v) => { it.mode = v; it.n = v === 'time' ? 45 : 5; steps(); })),
+        holder, lift ? h('label', { class: 'check' }, each, 'Count right and left separately') : App.field('Sides', sides),
         btn('Keep', keep, 'main wide'), i == null ? null : btn('Remove', () => { r.items.splice(i, 1); App.closeSheet(); App.render(); }, 'wide danger'));
     };
-    const info = (x) => (lift ? count(x.sets, 'set') : `${x.mode === 'time' ? App.clock(x.n) : x.mode === 'reps' ? `${x.n} times` : count(x.n, 'breath')}${x.sides ? ', each side' : x.side ? `, ${x.side}` : ''}`);
+    const info = (x) => (lift ? `${count(x.sets, 'set')}${App.eachSide(x.ex) ? ', each side' : ''}` : `${x.mode === 'time' ? App.clock(x.n) : x.mode === 'reps' ? `${x.n} times` : count(x.n, 'breath')}${x.sides ? ', each side' : x.side ? `, ${x.side}` : ''}`);
     const save = () => {
       const ok = W.cleanRoutine(r);
       if (!ok) { App.toast(r.items.length ? 'Give it a name first.' : lift ? 'Add an exercise first.' : 'Add a move first.'); if (r.items.length) name.focus(); return; }
@@ -258,16 +260,19 @@
 
   function exerciseSheet(name) {
     const kind = App.kind(name);
-    const all = W.progress(App.data.sessions, name, kind);
+    const every = W.progress(App.data.sessions, name, kind);
+    const each = App.eachSide(name) && every.some((p) => W.alike(p.sets, true).length);
+    // The best and the chart only compare sets counted the same way. The table shows them all.
+    const all = each ? every.map((p) => ({ ...p, sets: W.alike(p.sets, true) })).filter((p) => p.sets.length).map((p) => ({ ...p, value: W.bests(p.sets, kind)[W.MAIN[kind]] })) : every;
     const b = W.bests(all.flatMap((p) => p.sets), kind);
     const show = units(kind);
     const tile = (v, t) => h('div', { class: 'tile' }, h('b', {}, v), h('span', {}, t));
-    const what = { weight: 'Heaviest set', body: 'Most reps in one set', time: 'Longest hold' }[kind];
+    const what = { weight: 'Heaviest set', body: each ? 'Most reps on each side' : 'Most reps in one set', time: each ? 'Longest hold on each side' : 'Longest hold' }[kind];
     App.openSheet(name,
-      h('div', { class: 'tiles' }, tile(show(b[W.MAIN[kind]]), what.toLowerCase()), b.orm ? tile(show(W.round(b.orm, 1)), 'estimated one-rep max') : null, kind !== 'weight' && b.kg ? tile(`+${App.showKg(b.kg)} ${App.kgUnit()}`, 'most added weight') : null, tile(String(all.length), all.length === 1 ? 'session' : 'sessions')),
+      h('div', { class: 'tiles' }, tile(show(b[W.MAIN[kind]]), what.toLowerCase()), b.orm ? tile(show(W.round(b.orm, 1)), 'estimated one-rep max') : null, kind !== 'weight' && b.kg ? tile(`+${App.showKg(b.kg)} ${App.kgUnit()}`, 'most added weight') : null, tile(String(every.length), every.length === 1 ? 'session' : 'sessions')),
       all.length > 1 ? h('div', { class: 'stack' }, h('h3', {}, `${what}, each session`), lineChart(all, show, what)) : h('p', { class: 'muted' }, 'Do it once more and your chart starts here.'),
-      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Day'), h('th', {}, kind === 'weight' ? `Sets (${App.kgUnit()} × reps)` : kind === 'time' ? 'Holds' : 'Reps in each set'))),
-        h('tbody', {}, all.slice(-30).reverse().map((p) => h('tr', {}, h('td', {}, App.when(p.start)), h('td', {}, p.sets.map((x) => App.setText(x, kind)).join(', ')))))));
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Day'), h('th', {}, kind === 'weight' ? `Sets (${App.kgUnit()} × ${each ? 'right/left' : 'reps'})` : `${kind === 'time' ? 'Holds' : 'Reps in each set'}${each ? ', right/left' : ''}`))),
+        h('tbody', {}, every.slice(-30).reverse().map((p) => h('tr', {}, h('td', {}, App.when(p.start)), h('td', {}, p.sets.map((x) => App.setText(x, kind)).join(', ')))))));
   }
 
   App.sessionSheet = sessionSheet;
@@ -276,7 +281,7 @@
     App.openSheet(x.name, h('p', { class: 'muted' }, `${TYPE[x.type].label}. ${App.day(x.start, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${App.time(x.start)}`),
       App.stats(x),
       App.feelCard(x, () => { App.saveSoon(); if (changed) return; changed = true; App.$('sheet').addEventListener('close', () => { if (App.ui.view === 'progress') App.render(); }, { once: true }); }),
-      x.entries ? x.entries.map((e) => h('div', { class: 'stack' }, h('h3', {}, e.ex), h('p', { class: 'nums' }, e.sets.map((y) => App.setText(y, App.kind(e.ex))).join(', ')))) : null,
+      x.entries ? x.entries.map((e) => h('div', { class: 'stack' }, h('h3', {}, e.ex, e.sets.some(W.split) ? h('small', {}, ' right/left') : null), h('p', { class: 'nums' }, e.sets.map((y) => App.setText(y, App.kind(e.ex))).join(', ')))) : null,
       btn(x.hr || x.kcal ? 'Correct the details' : 'Add heart rate and calories', () => pastSheet(x.type, x), 'wide'),
       btn('Delete this workout', () => App.openSheet('Delete this workout?', h('p', {}, `“${x.name}”, ${App.when(x.start)}. This can't be undone.`), btn('Delete it', () => { App.data.sessions = App.data.sessions.filter((y) => y !== x); App.data.dismissed.push({ start: x.start, end: x.end }); App.save(); App.closeSheet(); App.render(); }, 'wide danger'), btn('Keep it', () => sessionSheet(x), 'wide')), 'wide danger'));
   }
@@ -350,7 +355,7 @@
     if (!seen.size) return h('div', { class: 'empty' }, App.cat('look'), h('p', {}, 'Your bests will live here once you log some strength.'));
     return h('section', { class: 'card list' }, [...seen].map(([name, sets]) => {
       const kind = App.kind(name);
-      return h('button', { class: 'item', onclick: () => exerciseSheet(name) }, h('b', { class: 'grow' }, name), h('span', { class: 'nums' }, units(kind)(W.bests(sets, kind)[W.MAIN[kind]])));
+      return h('button', { class: 'item', onclick: () => exerciseSheet(name) }, h('b', { class: 'grow' }, name), h('span', { class: 'nums' }, units(kind)(W.bests(App.eachSide(name) && W.alike(sets, true).length ? W.alike(sets, true) : sets, kind)[W.MAIN[kind]])));
     }));
   }
 

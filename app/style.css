@@ -146,6 +146,9 @@ main {
 
 /* strength */
 .set { display: grid; grid-template-columns: 26px minmax(64px, 1fr) 62px 62px 48px; gap: 6px; align-items: center; padding: 4px 6px; margin: 0 -8px; border-radius: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.set.each { grid-template-columns: 18px minmax(56px, 1fr) 52px 52px 52px 48px; gap: 5px; }
+.set.each .last { font-size: 14px; line-height: 1.2; }
+.set.each input { font-size: 17px; }
 .set.head { font-size: 13px; color: var(--ink-2); padding-bottom: 0; margin-bottom: -8px; }
 .set .n { font-weight: 700; }
 .set.head .n { font-weight: 400; }

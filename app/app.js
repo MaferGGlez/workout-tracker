@@ -16,6 +16,11 @@
   const PACKS = { 2: ['skate'], 3: ['turn', 'trick', 'hand'] };
   App.upgrade = (d) => {
     for (const [pack, types] of Object.entries(PACKS)) if (d.pack < +pack) { d.routines.push(...L.starters().filter((r) => types.includes(r.type) && !d.routines.some((x) => x.id === r.id))); d.pack = +pack; }
+    if (d.pack < 4) {
+      d.routines = d.routines.map(W.countMoves);
+      if (d.plan) d.plan.sessions = d.plan.sessions.map(W.countMoves);
+      d.pack = 4;
+    }
     return d;
   };
   App.data = DEMO ? root.demoData() : stored ? App.upgrade(W.clean(stored)) : App.fresh();
@@ -116,19 +121,22 @@
     return App.day(t, { weekday: 'short', day: 'numeric', month: 'short' });
   };
   App.time = (t) => new Date(t).toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', hour12: new Intl.DateTimeFormat([], { hour: 'numeric' }).resolvedOptions().hour12 });
+  // Two sides read right first: 10/9.
   App.setText = (x, kind) => {
-    if (kind === 'weight') return `${App.showKg(x.kg || 0)} × ${x.reps}`;
-    const main = kind === 'time' ? App.clock(x.secs || 0) : String(x.reps);
+    const f = kind === 'time' ? App.clock : String;
+    const main = W.split(x) ? `${f(x.right)}/${f(x.left)}` : f((kind === 'time' ? x.secs : x.reps) || 0);
+    if (kind === 'weight') return `${App.showKg(x.kg || 0)} × ${main}`;
     return x.kg ? `${main} +${App.showKg(x.kg)}` : main;
   };
 
   App.exercises = () => [...L.EXERCISES, ...App.data.exercises.map((e) => ({ ...e, group: 'Yours' }))];
   App.kind = (name) => { const e = App.exercises().find((x) => W.slug(x.name) === W.slug(name)); return e ? e.kind : 'weight'; };
+  App.eachSide = (name) => W.eachSide(name, App.data.sides);
   App.addExercise = (name, kind) => { if (!App.exercises().some((e) => W.slug(e.name) === W.slug(name))) App.data.exercises.push({ name, kind }); };
 
   App.routineInfo = (r) => {
     if (r.type === 'strength') return `${App.count(r.items.length, 'exercise')}`;
-    const secs = W.totalSecs(W.buildSteps(r, App.data.breath), W.SKILLS.includes(r.type) ? 5 : 30);
+    const secs = W.totalSecs(W.buildSteps(r, App.data.breath), r.type === 'yoga' ? 30 : 5);
     const what = r.type === 'yoga' ? App.count(r.items.length, 'pose') : App.count(r.items.length, 'move');
     return `${what}${r.rounds > 1 ? `, ${r.rounds} rounds` : ''}, about ${App.mins(secs * 1000)}`;
   };

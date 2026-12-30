@@ -246,7 +246,7 @@
   };
   // A routines file only ever adds. The same file again updates those routines instead of doubling them.
   function offerRoutines(raw) {
-    const got = raw && raw.workoutRoutines ? W.clean({ routines: raw.routines }).routines : [];
+    const got = raw && raw.workoutRoutines ? W.clean({ routines: raw.routines }).routines.map(W.countMoves) : [];
     if (!got.length) { App.openSheet('Add routines', h('p', {}, "That isn't a routines file this app can read. Nothing was changed.")); return; }
     const here = (r) => App.data.routines.findIndex((x) => x.id === r.id);
     App.openSheet('Add these routines?', h('ul', { class: 'moves' }, got.map((r) => h('li', { class: 'stack' }, h('b', {}, r.name), h('small', {}, `${App.routineInfo(r)}${here(r) < 0 ? '' : '. Replaces the one you have'}`)))),
